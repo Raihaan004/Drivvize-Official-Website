@@ -23,13 +23,6 @@ export default function Recognition() {
               className="aspect-[4/5]"
               speed={0.06}
             />
-            <Photo
-              src={IMG.audience}
-              alt="Audience watching a speaker in a dark room"
-              className="absolute -bottom-10 -right-4 hidden aspect-[4/3] w-1/2 border-8 border-white sm:block"
-              speed={0.1}
-              delay={300}
-            />
           </div>
 
           <div className="lg:col-span-7">

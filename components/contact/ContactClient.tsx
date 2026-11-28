@@ -141,6 +141,8 @@ export function ContactClient() {
   const [v, setV] = useState<Values>(EMPTY);
   const [touched, setTouched] = useState<Partial<Record<keyof Values, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [done, setDone] = useState(false);
   const errors = validate(v);
   const show = (k: keyof Values) => ((touched[k] || submitted) && errors[k] ? errors[k] : undefined);
@@ -158,14 +160,15 @@ export function ContactClient() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
+    setSubmitError('');
     if (Object.keys(errors).length) {
       document.getElementById(Object.keys(errors)[0])?.focus();
       return;
     }
 
-    // Persist to Neon Postgres backend in background
+    setSubmitting(true);
     try {
-      fetch('/api/contact', {
+      const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -176,32 +179,32 @@ export function ContactClient() {
           companyName: v.company.trim(),
           message: v.message.trim(),
         }),
-      }).catch(() => {});
-    } catch {
-      // Non-blocking
-    }
+      });
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+      } | null;
 
-    const body = [
-      `Name: ${v.first.trim()} ${v.last.trim()}`,
-      `Email: ${v.email.trim()}`,
-      `Phone: ${v.phone.trim()}`,
-      ...(v.company.trim() ? [`Company: ${v.company.trim()}`] : []),
-      '',
-      v.message.trim(),
-    ].join('\n');
-    const subject = `Website enquiry from ${v.first.trim()} ${v.last.trim()}${
-      v.company.trim() ? ` (${v.company.trim()})` : ''
-    }`;
-    window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(
-      subject
-    )}&body=${encodeURIComponent(body)}`;
-    setDone(true);
+      if (!res.ok || !data?.success) {
+        setSubmitError(
+          data?.error || 'We could not submit your message right now. Please try again shortly.',
+        );
+        return;
+      }
+
+      setDone(true);
+    } catch {
+      setSubmitError('Network error while submitting your message. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const reset = () => {
     setV(EMPTY);
     setTouched({});
     setSubmitted(false);
+    setSubmitError('');
     setDone(false);
   };
 
@@ -308,8 +311,9 @@ export function ContactClient() {
                       Thank you, <b>{v.first.trim()}.</b>
                     </h2>
                     <p className="mt-5 max-w-md text-[16px] leading-relaxed text-ink/65">
-                      Your email app has opened with your message ready to send to {EMAIL}. Just press
-                      send there. If nothing opened, write to us directly at{' '}
+                      Your message has been received and our team has been notified. We will get
+                      back to you shortly at <b className="font-semibold text-ink">{v.email.trim()}</b>
+                      . You can also reach us anytime at{' '}
                       <a
                         href={`mailto:${EMAIL}`}
                         className="font-semibold text-ink underline decoration-signal decoration-2 underline-offset-4"
@@ -419,24 +423,36 @@ export function ContactClient() {
                       </Field>
                     </div>
 
+                    {submitError && (
+                      <p
+                        className="mb-4 border-l-[3px] border-red-500 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                        role="alert"
+                      >
+                        {submitError}
+                      </p>
+                    )}
+
                     <button
                       type="submit"
-                      className="group mt-4 inline-flex items-center gap-3 rounded-full bg-signal px-9 py-4 text-[15px] font-bold text-ink transition-transform hover:-translate-y-0.5 cursor-pointer"
+                      disabled={submitting}
+                      className="group mt-4 inline-flex items-center gap-3 rounded-full bg-signal px-9 py-4 text-[15px] font-bold text-ink transition-transform hover:-translate-y-0.5 disabled:opacity-60 cursor-pointer"
                     >
-                      Submit
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinejoin="round"
-                        className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
-                      >
-                        <path d="M21 3L3 10.5l7 3 3 7z" />
-                        <path d="M10 13.5L21 3" />
-                      </svg>
+                      {submitting ? 'Sending...' : 'Submit'}
+                      {!submitting && (
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                          className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+                        >
+                          <path d="M21 3L3 10.5l7 3 3 7z" />
+                          <path d="M10 13.5L21 3" />
+                        </svg>
+                      )}
                     </button>
                   </form>
                 )}
