@@ -1,5 +1,12 @@
-import nodemailer, { type Transporter } from 'nodemailer';
+import fs from 'node:fs';
+import path from 'node:path';
+import nodemailer, { type SendMailOptions, type Transporter } from 'nodemailer';
 import type { LearnResource } from '@/constants/learnResources';
+
+const OFFICIAL_CONTACT_EMAIL = 'consult@drivvize.com';
+const OFFICIAL_PHONE = '+91 91500 19689';
+const OFFICIAL_WEBSITE = 'https://www.drivvize.com';
+const LOGO_CID = 'drivvize-logo';
 
 let cachedTransporter: Transporter | null = null;
 
@@ -45,6 +52,95 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function getInlineLogoAttachment(): NonNullable<SendMailOptions['attachments']> {
+  const logoPath = path.join(process.cwd(), 'public', 'drivvize-logo.png');
+  if (!fs.existsSync(logoPath)) return [];
+  return [
+    {
+      filename: 'drivvize-logo.png',
+      path: logoPath,
+      cid: LOGO_CID,
+      contentDisposition: 'inline',
+      contentType: 'image/png',
+    },
+  ];
+}
+
+function buildBrandedEmailHtml({
+  eyebrow,
+  heading,
+  bodyHtml,
+  includeLogo,
+}: {
+  eyebrow: string;
+  heading: string;
+  bodyHtml: string;
+  includeLogo: boolean;
+}): string {
+  const year = new Date().getFullYear();
+  const logoMarkup = includeLogo
+    ? `<div style="display:inline-block;background:#FFFFFF;padding:8px 14px;border-radius:10px;margin-bottom:18px;">
+         <img src="cid:${LOGO_CID}" alt="Drivvize — Drive. Vision. Realize." width="136" style="display:block;height:auto;max-width:136px;border:0;" />
+       </div>`
+    : `<div style="font-size:18px;font-weight:800;letter-spacing:0.06em;color:#FFFFFF;margin-bottom:14px;">DRIVVIZE</div>`;
+
+  return `
+  <!DOCTYPE html>
+  <html lang="en">
+    <body style="margin:0;padding:0;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0A1018;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F1F5F9;padding:28px 14px;">
+        <tr>
+          <td align="center">
+            <table role="presentation" width="620" cellspacing="0" cellpadding="0" style="max-width:620px;width:100%;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">
+              <tr>
+                <td style="background:#0A1018;padding:28px 32px 26px;">
+                  ${logoMarkup}
+                  <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#FFCC00;margin-bottom:6px;">
+                    ${escapeHtml(eyebrow)}
+                  </div>
+                  <h1 style="margin:0;font-size:22px;font-weight:700;line-height:1.3;color:#FFFFFF;">
+                    ${escapeHtml(heading)}
+                  </h1>
+                </td>
+              </tr>
+              <tr>
+                <td style="height:4px;background:linear-gradient(90deg,#4F81BD 0%,#9DBFE8 50%,#FFCC00 100%);font-size:0;line-height:0;">&nbsp;</td>
+              </tr>
+              <tr>
+                <td style="padding:30px 32px;font-size:15px;line-height:1.7;color:#1E293B;">
+                  ${bodyHtml}
+                </td>
+              </tr>
+              <tr>
+                <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:22px 32px;">
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                    <tr>
+                      <td style="font-size:13px;line-height:1.6;color:#475569;">
+                        <strong style="color:#0A1018;">Drivvize</strong> &middot; Drive. Vision. Realize.<br />
+                        Functional Safety (ISO 26262, SOTIF, PAS 8800) &amp; Automotive Cybersecurity (ISO/SAE 21434, EU CRA)<br />
+                        Email: <a href="mailto:${OFFICIAL_CONTACT_EMAIL}" style="color:#1D3F6E;font-weight:600;text-decoration:none;">${OFFICIAL_CONTACT_EMAIL}</a>
+                        &nbsp;&middot;&nbsp;
+                        Phone: <a href="tel:+919150019689" style="color:#1D3F6E;font-weight:600;text-decoration:none;">${OFFICIAL_PHONE}</a>
+                        &nbsp;&middot;&nbsp;
+                        <a href="${OFFICIAL_WEBSITE}" style="color:#1D3F6E;font-weight:600;text-decoration:none;">www.drivvize.com</a>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="padding-top:12px;font-size:11.5px;color:#94A3B8;">
+                        &copy; ${year} Drivvize. All rights reserved.
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </body>
+  </html>`;
+}
+
 export async function sendResourcePdfEmail({
   toEmail,
   resource,
@@ -62,88 +158,92 @@ export async function sendResourcePdfEmail({
     return { success: false, error: 'SMTP credentials not configured.' };
   }
 
-  const subject = `Your Requested PDF: ${resource.title} — Drivvize`;
+  const logoAttachments = getInlineLogoAttachment();
+  const subject = `${resource.title} — Drivvize Publication`;
 
   const textBody = [
-    `Hello,`,
-    ``,
-    `Thank you for requesting "${resource.title}".`,
-    ``,
-    `Field:    ${resource.field}`,
-    `Document: ${resource.fileName} (${resource.fileSize})`,
-    ``,
-    `We have attached your official PDF copy directly to this email for offline reading.`,
-    ``,
-    `For engineering consultations, ISO 26262 functional safety, or cybersecurity assessments, feel free to reply to this email or visit https://www.drivvize.com.`,
-    ``,
-    `Best regards,`,
-    `The Drivvize Engineering Team`,
+    'Dear Reader,',
+    '',
+    `Thank you for requesting "${resource.title}" from the Drivvize Technical Knowledge Center.`,
+    '',
+    `Practice Area: ${resource.field}`,
+    `Publication:   ${resource.title}`,
+    `Attached File: ${resource.fileName} (${resource.fileSize})`,
+    '',
+    'Key Topics Covered:',
+    ...resource.topics.map((t) => `• ${t}`),
+    '',
+    'Your official PDF copy is attached directly to this email for convenient offline reading.',
+    '',
+    `If you would like to discuss ISO 26262 functional safety, V2X architecture, or automotive cybersecurity for your program, please contact us at ${OFFICIAL_CONTACT_EMAIL} or visit ${OFFICIAL_WEBSITE}.`,
+    '',
+    'Warm regards,',
+    'Drivvize Engineering Team',
+    OFFICIAL_CONTACT_EMAIL,
+    OFFICIAL_WEBSITE,
   ].join('\n');
 
-  const htmlBody = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #202B36; max-width: 620px; margin: 0 auto; border: 1px solid #DCE3EA; border-radius: 12px; overflow: hidden; background: #FFFFFF;">
-      <div style="background: linear-gradient(135deg, #0B2545 0%, #163E6D 100%); color: #FFFFFF; padding: 28px 24px;">
-        <div style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #06B6D4; font-weight: 700; margin-bottom: 6px;">
-          Drivvize Technical Knowledge Center
-        </div>
-        <h1 style="margin: 0; font-size: 22px; font-weight: 700; line-height: 1.3;">
-          Your Requested Publication
-        </h1>
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Dear Reader,</p>
+    <p style="margin:0 0 20px;color:#334155;">
+      Thank you for requesting our technical publication from the Drivvize Knowledge Center. Your official PDF copy is attached to this email for offline reading and internal engineering reference.
+    </p>
+
+    <div style="margin:22px 0;padding:22px;background:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid #1D3F6E;border-radius:10px;">
+      <div style="display:inline-block;padding:4px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;border-radius:999px;background:#E0ECFA;color:#1D3F6E;margin-bottom:10px;">
+        ${escapeHtml(resource.field)}
       </div>
-
-      <div style="padding: 28px 24px;">
-        <p style="margin-top: 0; font-size: 15px; line-height: 1.6; color: #334155;">
-          Hello,
-        </p>
-        <p style="font-size: 15px; line-height: 1.6; color: #334155;">
-          Thank you for your interest in Drivvize engineering publications. As requested, your official PDF copy is attached directly to this email.
-        </p>
-
-        <div style="margin: 24px 0; padding: 20px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;">
-          <div style="display: inline-block; padding: 3px 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; border-radius: 6px; background: #EFF6FF; color: #1D4ED8; margin-bottom: 10px;">
-            ${escapeHtml(resource.field)}
-          </div>
-          <h2 style="margin: 0 0 8px; font-size: 17px; font-weight: 700; color: #0B2545;">
-            ${escapeHtml(resource.title)}
-          </h2>
-          <p style="margin: 0 0 14px; font-size: 13.5px; line-height: 1.55; color: #475569;">
-            ${escapeHtml(resource.subtitle)}
-          </p>
-          <div style="font-size: 12px; color: #64748B; border-top: 1px solid #E2E8F0; padding-top: 10px;">
-            <strong>Attached PDF:</strong> ${escapeHtml(resource.fileName)} (${escapeHtml(resource.fileSize)})
-          </div>
-        </div>
-
-        <p style="font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 8px;">
-          <strong>Core Engineering Topics:</strong>
-        </p>
-        <ul style="margin: 0 0 24px; padding-left: 20px; font-size: 13.5px; color: #334155; line-height: 1.7;">
-          ${resource.topics.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}
-        </ul>
-
-        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B; line-height: 1.6;">
-          Have questions or looking for functional safety, V2X, or automotive cybersecurity advisory? Reach out to us at <a href="mailto:contact@drivvize.com" style="color: #2563EB; text-decoration: none; font-weight: 600;">contact@drivvize.com</a>.
-        </div>
-      </div>
-
-      <div style="background: #F1F5F9; padding: 16px 24px; text-align: center; font-size: 12px; color: #64748B;">
-        © ${new Date().getFullYear()} Drivvize. All rights reserved. Delivered securely via email.
+      <h2 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#0A1018;line-height:1.35;">
+        ${escapeHtml(resource.title)}
+      </h2>
+      <p style="margin:0 0 14px;font-size:13.5px;line-height:1.6;color:#475569;">
+        ${escapeHtml(resource.subtitle)}
+      </p>
+      <div style="font-size:12.5px;color:#475569;border-top:1px solid #E2E8F0;padding-top:12px;">
+        <strong style="color:#0A1018;">Attached Document:</strong> ${escapeHtml(resource.fileName)} &middot; ${escapeHtml(resource.fileSize)}
       </div>
     </div>
+
+    <p style="margin:20px 0 8px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#1D3F6E;">
+      Key Topics Covered
+    </p>
+    <ul style="margin:0 0 24px;padding-left:20px;font-size:14px;color:#334155;line-height:1.75;">
+      ${resource.topics.map((t) => `<li style="margin-bottom:4px;">${escapeHtml(t)}</li>`).join('')}
+    </ul>
+
+    <div style="margin:24px 0 6px;padding:18px 20px;background:#0A1018;border-radius:10px;color:#FFFFFF;">
+      <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#FFCC00;">
+        Need Program-Specific Guidance?
+      </p>
+      <p style="margin:0;font-size:13.5px;line-height:1.6;color:#E2E8F0;">
+        Speak with our functional safety and cybersecurity consultants directly at
+        <a href="mailto:${OFFICIAL_CONTACT_EMAIL}" style="color:#FFCC00;font-weight:700;text-decoration:underline;">${OFFICIAL_CONTACT_EMAIL}</a>.
+      </p>
+    </div>
   `;
+
+  const htmlBody = buildBrandedEmailHtml({
+    eyebrow: 'Technical Knowledge Center',
+    heading: 'Your Requested Drivvize Publication',
+    bodyHtml,
+    includeLogo: logoAttachments.length > 0,
+  });
 
   try {
     await transporter.sendMail({
       from: `"Drivvize Publications" <${smtpUser}>`,
       to: toEmail,
+      replyTo: OFFICIAL_CONTACT_EMAIL,
       subject,
       text: textBody,
       html: htmlBody,
       attachments: [
+        ...logoAttachments,
         {
           filename: resource.fileName,
           path: filePath,
           contentType: 'application/pdf',
+          contentDisposition: 'attachment',
         },
       ],
     });
@@ -186,6 +286,7 @@ export async function sendCareerResumeNotificationEmail({
     return { success: false, error: 'SMTP credentials not configured.' };
   }
 
+  const logoAttachments = getInlineLogoAttachment();
   const subject = `New Career Resume: ${name} (${area}) — Drivvize`;
   const textBody = [
     'New Career Resume Submission',
@@ -198,24 +299,24 @@ export async function sendCareerResumeNotificationEmail({
     `Resume:     ${fileName}`,
   ].join('\n');
 
-  const htmlBody = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #202B36; max-width: 600px; margin: 0 auto; border: 1px solid #DCE3EA; border-radius: 12px; overflow: hidden; background: #FFFFFF;">
-      <div style="background: #0A1018; color: #FFFFFF; padding: 22px 24px;">
-        <div style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #FFCC00; font-weight: 700; margin-bottom: 4px;">
-          Drivvize Careers
-        </div>
-        <h2 style="margin: 0; font-size: 19px; font-weight: 700;">New Resume Submitted</h2>
-      </div>
-      <div style="padding: 22px 24px; font-size: 14px; line-height: 1.6;">
-        <p style="margin: 0 0 8px;"><strong>Candidate:</strong> ${escapeHtml(name)}</p>
-        <p style="margin: 0 0 8px;"><strong>Phone:</strong> ${escapeHtml(phone)}</p>
-        <p style="margin: 0 0 8px;"><strong>Email:</strong> ${escapeHtml(email)}</p>
-        <p style="margin: 0 0 8px;"><strong>Area of Interest:</strong> ${escapeHtml(area)}</p>
-        <p style="margin: 0 0 8px;"><strong>Experience:</strong> ${escapeHtml(yearsExperience ? `${yearsExperience} years` : 'Not specified')}</p>
-        <p style="margin: 14px 0 0; color: #475569; font-size: 13px;">The candidate's resume (${escapeHtml(fileName)}) is attached and archived in the Admin Portal.</p>
-      </div>
-    </div>
+  const bodyHtml = `
+    <p style="margin:0 0 16px;color:#334155;">A new candidate resume has been submitted via the Drivvize Careers page and archived in the Admin Portal.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:16px 20px;font-size:14px;">
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;width:145px;">Candidate</td><td style="padding:6px 0;color:#0A1018;font-weight:700;">${escapeHtml(name)}</td></tr>
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Phone</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(phone)}</td></tr>
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Email</td><td style="padding:6px 0;"><a href="mailto:${escapeHtml(email)}" style="color:#1D3F6E;">${escapeHtml(email)}</a></td></tr>
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Area of Interest</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(area)}</td></tr>
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Experience</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(yearsExperience ? `${yearsExperience} years` : 'Not specified')}</td></tr>
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Resume File</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(fileName)}</td></tr>
+    </table>
   `;
+
+  const htmlBody = buildBrandedEmailHtml({
+    eyebrow: 'Drivvize Careers',
+    heading: 'New Candidate Resume Submitted',
+    bodyHtml,
+    includeLogo: logoAttachments.length > 0,
+  });
 
   try {
     await transporter.sendMail({
@@ -226,10 +327,12 @@ export async function sendCareerResumeNotificationEmail({
       text: textBody,
       html: htmlBody,
       attachments: [
+        ...logoAttachments,
         {
           filename: fileName,
           content: fileBuffer,
           contentType: mimeType,
+          contentDisposition: 'attachment',
         },
       ],
     });
@@ -237,6 +340,126 @@ export async function sendCareerResumeNotificationEmail({
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : 'Failed to send HR email';
     console.error('Error sending career resume notification:', errorMsg);
+    return { success: false, error: errorMsg };
+  }
+}
+
+export async function sendContactConfirmationEmail({
+  firstName,
+  lastName,
+  email,
+  phone,
+  companyName,
+  message,
+}: {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  companyName: string;
+  message: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const transporter = getTransporter();
+  const smtpUser = process.env.SMTP_USER?.trim();
+
+  if (!transporter || !smtpUser) {
+    return { success: false, error: 'SMTP credentials not configured.' };
+  }
+
+  const logoAttachments = getInlineLogoAttachment();
+  const fullName = `${firstName} ${lastName}`.trim();
+  const subject = 'Thank You for Contacting Drivvize — Inquiry Received';
+
+  const textBody = [
+    `Dear ${fullName},`,
+    '',
+    'Thank you for reaching out to Drivvize.',
+    'We have received your message and a member of our automotive safety and cybersecurity consulting team will review your requirements and respond shortly.',
+    '',
+    'Your Submitted Details:',
+    `• Name:    ${fullName}`,
+    `• Email:   ${email}`,
+    `• Phone:   ${phone}`,
+    ...(companyName ? [`• Company: ${companyName}`] : []),
+    '',
+    'Message:',
+    message,
+    '',
+    `If you have any additional details to share, simply reply to this email or write to ${OFFICIAL_CONTACT_EMAIL}.`,
+    '',
+    'Warm regards,',
+    'Drivvize Team',
+    OFFICIAL_CONTACT_EMAIL,
+    OFFICIAL_WEBSITE,
+  ].join('\n');
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Dear <strong>${escapeHtml(fullName)}</strong>,</p>
+    <p style="margin:0 0 18px;color:#334155;">
+      Thank you for contacting <strong>Drivvize</strong>. We have received your inquiry, and our engineering consulting team will review your requirements and get back to you shortly.
+    </p>
+
+    <div style="margin:22px 0;padding:20px 22px;background:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid #1D3F6E;border-radius:10px;">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#1D3F6E;margin-bottom:12px;">
+        Summary of Your Inquiry
+      </div>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:13.5px;">
+        <tr>
+          <td style="padding:5px 0;color:#64748B;font-weight:600;width:120px;">Name</td>
+          <td style="padding:5px 0;color:#0A1018;font-weight:600;">${escapeHtml(fullName)}</td>
+        </tr>
+        <tr>
+          <td style="padding:5px 0;color:#64748B;font-weight:600;">Email</td>
+          <td style="padding:5px 0;color:#0A1018;">${escapeHtml(email)}</td>
+        </tr>
+        <tr>
+          <td style="padding:5px 0;color:#64748B;font-weight:600;">Phone</td>
+          <td style="padding:5px 0;color:#0A1018;">${escapeHtml(phone)}</td>
+        </tr>
+        ${
+          companyName
+            ? `<tr>
+                 <td style="padding:5px 0;color:#64748B;font-weight:600;">Company</td>
+                 <td style="padding:5px 0;color:#0A1018;">${escapeHtml(companyName)}</td>
+               </tr>`
+            : ''
+        }
+      </table>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #E2E8F0;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#64748B;margin-bottom:6px;">
+          Your Message
+        </div>
+        <div style="font-size:14px;line-height:1.65;color:#1E293B;white-space:pre-wrap;">${escapeHtml(message)}</div>
+      </div>
+    </div>
+
+    <p style="margin:18px 0 0;font-size:14px;color:#334155;">
+      For urgent engineering inquiries or additional project documents, please contact us directly at
+      <a href="mailto:${OFFICIAL_CONTACT_EMAIL}" style="color:#1D3F6E;font-weight:700;text-decoration:none;">${OFFICIAL_CONTACT_EMAIL}</a>.
+    </p>
+  `;
+
+  const htmlBody = buildBrandedEmailHtml({
+    eyebrow: 'Inquiry Confirmation',
+    heading: 'We Received Your Message',
+    bodyHtml,
+    includeLogo: logoAttachments.length > 0,
+  });
+
+  try {
+    await transporter.sendMail({
+      from: `"Drivvize" <${smtpUser}>`,
+      to: email,
+      replyTo: OFFICIAL_CONTACT_EMAIL,
+      subject,
+      text: textBody,
+      html: htmlBody,
+      attachments: logoAttachments,
+    });
+    return { success: true };
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : 'Failed to send confirmation email';
+    console.warn('Optional contact confirmation email failed:', errorMsg);
     return { success: false, error: errorMsg };
   }
 }
@@ -265,6 +488,7 @@ export async function sendContactNotificationEmail({
     return { success: false, error: 'SMTP credentials or receiver email not configured.' };
   }
 
+  const logoAttachments = getInlineLogoAttachment();
   const fullName = `${firstName} ${lastName}`.trim();
   const subject = `New Contact Inquiry from ${fullName} — Drivvize`;
 
@@ -281,42 +505,42 @@ export async function sendContactNotificationEmail({
     message,
   ].join('\n');
 
-  const htmlBody = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #202B36; max-width: 640px; margin: 0 auto; border: 1px solid #DCE3EA; border-radius: 12px; overflow: hidden; background: #FFFFFF;">
-      <div style="background: #0A1018; color: #FFFFFF; padding: 20px 24px;">
-        <div style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #FFCC00; font-weight: 700;">Drivvize Website Inquiry</div>
-        <h2 style="margin: 6px 0 0; font-size: 20px;">New Contact Us Submission</h2>
-      </div>
-      <div style="padding: 24px; background: #FFFFFF;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-          <tr>
-            <td style="padding: 8px 0; color: #315B7D; font-weight: 600; width: 140px;">First Name</td>
-            <td style="padding: 8px 0; color: #0B2545;">${escapeHtml(firstName)}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; color: #315B7D; font-weight: 600;">Last Name</td>
-            <td style="padding: 8px 0; color: #0B2545;">${escapeHtml(lastName)}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; color: #315B7D; font-weight: 600;">Email ID</td>
-            <td style="padding: 8px 0; color: #2563EB;"><a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; color: #315B7D; font-weight: 600;">Phone No.</td>
-            <td style="padding: 8px 0; color: #0B2545;">${escapeHtml(phone)}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; color: #315B7D; font-weight: 600;">Company Name</td>
-            <td style="padding: 8px 0; color: #0B2545;">${companyName ? escapeHtml(companyName) : '<span style="color:#94A3B8;">Not provided</span>'}</td>
-          </tr>
-        </table>
-        <div style="margin-top: 20px; padding: 16px; background: #F8FAFC; border: 1px solid #DCE3EA; border-radius: 8px;">
-          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #315B7D; font-weight: 700; margin-bottom: 8px;">Message</div>
-          <div style="font-size: 14px; line-height: 1.6; color: #202B36; white-space: pre-wrap;">${escapeHtml(message)}</div>
-        </div>
-      </div>
+  const bodyHtml = `
+    <p style="margin:0 0 16px;color:#334155;">A new inquiry was submitted on <strong>www.drivvize.com/contact</strong>.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:16px 20px;font-size:14px;">
+      <tr>
+        <td style="padding:7px 0;color:#475569;font-weight:600;width:140px;">First Name</td>
+        <td style="padding:7px 0;color:#0A1018;font-weight:600;">${escapeHtml(firstName)}</td>
+      </tr>
+      <tr>
+        <td style="padding:7px 0;color:#475569;font-weight:600;">Last Name</td>
+        <td style="padding:7px 0;color:#0A1018;font-weight:600;">${escapeHtml(lastName)}</td>
+      </tr>
+      <tr>
+        <td style="padding:7px 0;color:#475569;font-weight:600;">Email ID</td>
+        <td style="padding:7px 0;"><a href="mailto:${escapeHtml(email)}" style="color:#1D3F6E;font-weight:600;">${escapeHtml(email)}</a></td>
+      </tr>
+      <tr>
+        <td style="padding:7px 0;color:#475569;font-weight:600;">Phone No.</td>
+        <td style="padding:7px 0;color:#0A1018;">${escapeHtml(phone)}</td>
+      </tr>
+      <tr>
+        <td style="padding:7px 0;color:#475569;font-weight:600;">Company Name</td>
+        <td style="padding:7px 0;color:#0A1018;">${companyName ? escapeHtml(companyName) : '<span style="color:#94A3B8;">Not provided</span>'}</td>
+      </tr>
+    </table>
+    <div style="margin-top:20px;padding:18px 20px;background:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid #FFCC00;border-radius:10px;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:#1D3F6E;font-weight:700;margin-bottom:8px;">Message</div>
+      <div style="font-size:14px;line-height:1.65;color:#1E293B;white-space:pre-wrap;">${escapeHtml(message)}</div>
     </div>
   `;
+
+  const htmlBody = buildBrandedEmailHtml({
+    eyebrow: 'Website Contact Form',
+    heading: `New Inquiry from ${fullName}`,
+    bodyHtml,
+    includeLogo: logoAttachments.length > 0,
+  });
 
   try {
     await transporter.sendMail({
@@ -326,6 +550,7 @@ export async function sendContactNotificationEmail({
       subject,
       text: textBody,
       html: htmlBody,
+      attachments: logoAttachments,
     });
     return { success: true, receiverEmail };
   } catch (err) {
@@ -348,7 +573,6 @@ export async function sendContactReplyEmail({
 }): Promise<{ success: boolean; senderEmail?: string; error?: string }> {
   const transporter = getTransporter();
   const smtpUser = process.env.SMTP_USER?.trim();
-  const replyToEmail = process.env.CONTACT_RECEIVER_EMAIL?.trim() || smtpUser;
 
   if (!transporter || !smtpUser) {
     return {
@@ -357,50 +581,49 @@ export async function sendContactReplyEmail({
     };
   }
 
-  const greeting = toName ? `Hello ${toName},` : 'Hello,';
+  const logoAttachments = getInlineLogoAttachment();
+  const greeting = toName ? `Dear ${toName},` : 'Hello,';
   const textBody = [
     greeting,
     '',
     message,
     '',
-    'Best regards,',
-    'Drivvize Team',
-    'https://www.drivvize.com',
+    'Warm regards,',
+    'Drivvize Consulting Team',
+    OFFICIAL_CONTACT_EMAIL,
+    OFFICIAL_WEBSITE,
   ].join('\n');
 
-  const htmlBody = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #202B36; max-width: 640px; margin: 0 auto; border: 1px solid #DCE3EA; border-radius: 12px; overflow: hidden; background: #FFFFFF;">
-      <div style="background: #0A1018; color: #FFFFFF; padding: 22px 24px;">
-        <div style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #FFCC00; font-weight: 700; margin-bottom: 4px;">
-          Drivvize Engineering Consultancy
-        </div>
-        <h2 style="margin: 0; font-size: 19px; font-weight: 700;">${escapeHtml(subject)}</h2>
-      </div>
-      <div style="padding: 26px 24px; font-size: 15px; line-height: 1.7; color: #1E293B;">
-        <p style="margin-top: 0;">${escapeHtml(greeting)}</p>
-        <div style="white-space: pre-wrap; margin: 16px 0;">${escapeHtml(message)}</div>
-        <div style="margin-top: 28px; padding-top: 16px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #475569;">
-          <strong>Drivvize Team</strong><br />
-          Functional Safety &amp; Automotive Cybersecurity<br />
-          <a href="https://www.drivvize.com" style="color: #1D3F6E; text-decoration: none;">www.drivvize.com</a>
-        </div>
-      </div>
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">${escapeHtml(greeting)}</p>
+    <div style="white-space:pre-wrap;margin:16px 0 24px;color:#1E293B;font-size:15px;line-height:1.75;">${escapeHtml(message)}</div>
+    <div style="margin-top:24px;padding:16px 18px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;font-size:13.5px;color:#475569;">
+      You can reply directly to this email or reach us at
+      <a href="mailto:${OFFICIAL_CONTACT_EMAIL}" style="color:#1D3F6E;font-weight:700;text-decoration:none;">${OFFICIAL_CONTACT_EMAIL}</a>.
     </div>
   `;
 
+  const htmlBody = buildBrandedEmailHtml({
+    eyebrow: 'Drivvize Consulting Team',
+    heading: subject,
+    bodyHtml,
+    includeLogo: logoAttachments.length > 0,
+  });
+
   try {
     await transporter.sendMail({
-      from: `"Drivvize Team" <${smtpUser}>`,
+      from: `"Drivvize" <${smtpUser}>`,
       to: toEmail,
-      replyTo: replyToEmail,
+      replyTo: OFFICIAL_CONTACT_EMAIL,
       subject,
       text: textBody,
       html: htmlBody,
+      attachments: logoAttachments,
     });
-    return { success: true, senderEmail: replyToEmail };
+    return { success: true, senderEmail: OFFICIAL_CONTACT_EMAIL };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : 'Failed to deliver reply email';
     console.error('Error sending contact reply email:', errorMsg);
-    return { success: false, senderEmail: replyToEmail, error: errorMsg };
+    return { success: false, senderEmail: OFFICIAL_CONTACT_EMAIL, error: errorMsg };
   }
 }

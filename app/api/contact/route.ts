@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { contactSubmissions } from '@/lib/db/schema';
-import { sendContactNotificationEmail } from '@/lib/mailer';
+import {
+  sendContactConfirmationEmail,
+  sendContactNotificationEmail,
+} from '@/lib/mailer';
 import { desc } from 'drizzle-orm';
 
 interface ContactPayload {
@@ -114,15 +117,25 @@ export async function POST(request: Request) {
     console.error('Failed to persist contact inquiry into Neon Postgres:', dbErr);
   }
 
-  // 2. Attempt SMTP email delivery to CONTACT_RECEIVER_EMAIL (fallback to SMTP_USER)
-  await sendContactNotificationEmail({
-    firstName,
-    lastName,
-    email,
-    phone,
-    companyName,
-    message,
-  });
+  // 2. Send notification to CONTACT_RECEIVER_EMAIL / SMTP_USER AND confirmation email to the user
+  await Promise.all([
+    sendContactNotificationEmail({
+      firstName,
+      lastName,
+      email,
+      phone,
+      companyName,
+      message,
+    }),
+    sendContactConfirmationEmail({
+      firstName,
+      lastName,
+      email,
+      phone,
+      companyName,
+      message,
+    }),
+  ]);
 
   // 3. Optional webhook notification
   const webhookUrl = process.env.CONTACT_WEBHOOK_URL?.trim();
