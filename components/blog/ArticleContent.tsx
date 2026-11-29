@@ -1,7 +1,11 @@
 'use client';
 
 import React from 'react';
-import { isHtmlContent, sanitizeBlogHtml } from '@/lib/richText';
+import {
+  isHtmlContent,
+  sanitizeBlogHtml,
+  splitSanitizedHtmlForVideoEmbeds,
+} from '@/lib/richText';
 import { parseVideoEmbedUrl } from '@/lib/videoEmbed';
 import { BlogVideoEmbed } from './BlogVideoEmbed';
 
@@ -36,15 +40,16 @@ function formatInline(raw: string): string {
 }
 
 function renderSanitizedHtmlWithVideoPlayers(cleanHtml: string): React.ReactNode {
-  const tokenRegex =
-    /(<figure[^>]*data-video-embed="true"[^>]*>[\s\S]*?<\/figure>|<iframe[^>]*>[\s\S]*?<\/iframe>|<video[^>]*>[\s\S]*?<\/video>)/gi;
+  const segments = splitSanitizedHtmlForVideoEmbeds(cleanHtml);
+  if (segments.length === 0) {
+    return null;
+  }
 
-  const segments = cleanHtml.split(tokenRegex);
-  if (segments.length === 1) {
+  if (segments.length === 1 && segments[0].type === 'html') {
     return (
       <div
         className="article-body article-rich-html"
-        dangerouslySetInnerHTML={{ __html: cleanHtml }}
+        dangerouslySetInnerHTML={{ __html: segments[0].html }}
       />
     );
   }
@@ -52,36 +57,21 @@ function renderSanitizedHtmlWithVideoPlayers(cleanHtml: string): React.ReactNode
   return (
     <div className="article-body space-y-2">
       {segments.map((segment, index) => {
-        if (!segment) return null;
-
-        const isVideoSegment =
-          /^<figure[^>]*data-video-embed="true"/i.test(segment) ||
-          /^<iframe\b/i.test(segment) ||
-          /^<video\b/i.test(segment);
-
-        if (isVideoSegment) {
-          const srcMatch = segment.match(/\bsrc="([^"]+)"/i);
-          const capMatch = segment.match(/<figcaption>([\s\S]*?)<\/figcaption>/i);
-          const rawSrc = srcMatch?.[1]?.replace(/&amp;/g, '&') ?? '';
-          const rawCaption = capMatch?.[1]
-            ?.replace(/<[^>]+>/g, '')
-            .replace(/&amp;/g, '&')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&quot;/g, '"')
-            .replace(/&#39;/g, "'")
-            .trim();
-
-          if (rawSrc && parseVideoEmbedUrl(rawSrc)) {
-            return <BlogVideoEmbed key={`video-${index}`} url={rawSrc} caption={rawCaption} />;
-          }
+        if (segment.type === 'video') {
+          return (
+            <BlogVideoEmbed
+              key={`video-${index}`}
+              url={segment.url}
+              caption={segment.caption}
+            />
+          );
         }
 
         return (
           <div
             key={`html-${index}`}
             className="article-rich-html"
-            dangerouslySetInnerHTML={{ __html: segment }}
+            dangerouslySetInnerHTML={{ __html: segment.html }}
           />
         );
       })}

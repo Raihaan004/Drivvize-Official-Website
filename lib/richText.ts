@@ -388,3 +388,121 @@ export function sanitizeBlogHtml(html: string): string {
   );
 }
 
+export type ArticleHtmlSegment =
+  | { type: 'html'; html: string }
+  | { type: 'video'; url: string; caption?: string };
+
+const VOID_HTML_TAGS = new Set([
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'link',
+  'meta',
+  'param',
+  'source',
+  'track',
+  'wbr',
+]);
+
+function decodeBasicEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+/**
+ * Splits sanitized blog HTML into balanced HTML segments and video embed descriptors.
+ * Closes any open wrapper tags before each video embed and re-opens them afterward so
+ * dangerouslySetInnerHTML chunks are always valid, self-contained HTML trees for SSR hydration.
+ */
+export function splitSanitizedHtmlForVideoEmbeds(cleanHtml: string): ArticleHtmlSegment[] {
+  const tokenRegex =
+    /(<figure[^>]*data-video-embed="true"[^>]*>[\s\S]*?<\/figure>|<iframe[^>]*>[\s\S]*?<\/iframe>|<video[^>]*>[\s\S]*?<\/video>)/gi;
+
+  const rawParts = cleanHtml.split(tokenRegex);
+  if (rawParts.length === 1) {
+    return cleanHtml.trim() ? [{ type: 'html', html: cleanHtml }] : [];
+  }
+
+  const openStack: Array<{ tag: string; openMarkup: string }> = [];
+  const segments: ArticleHtmlSegment[] = [];
+
+  for (const part of rawParts) {
+    if (!part) continue;
+
+    const isVideoToken =
+      /^<figure[^>]*data-video-embed="true"/i.test(part) ||
+      /^<iframe\b/i.test(part) ||
+      /^<video\b/i.test(part);
+
+    if (isVideoToken) {
+      const srcMatch = part.match(/\bsrc="([^"]+)"/i);
+      const capMatch = part.match(/<figcaption>([\s\S]*?)<\/figcaption>/i);
+      const rawSrc = srcMatch?.[1] ? decodeBasicEntities(srcMatch[1]) : '';
+      const rawCaption = capMatch?.[1]
+        ? decodeBasicEntities(capMatch[1].replace(/<[^>]+>/g, '')).trim()
+        : undefined;
+
+      if (rawSrc && parseVideoEmbedUrl(rawSrc)) {
+        segments.push({
+          type: 'video',
+          url: rawSrc,
+          caption: rawCaption || undefined,
+        });
+        continue;
+      }
+    }
+
+    const prefix = openStack.map((item) => item.openMarkup).join('');
+
+    // Advance openStack across tags inside this HTML chunk
+    const tagRegex = /<(\/?)([a-z0-9]+)([^>]*)>/gi;
+    let match: RegExpExecArray | null;
+    while ((match = tagRegex.exec(part)) !== null) {
+      const isClosing = Boolean(match[1]);
+      const tagName = match[2].toLowerCase();
+      const rawAttrs = match[3] || '';
+      const isSelfClosing = VOID_HTML_TAGS.has(tagName) || /\/\s*$/.test(rawAttrs);
+
+      if (isSelfClosing) continue;
+
+      if (isClosing) {
+        for (let i = openStack.length - 1; i >= 0; i--) {
+          if (openStack[i].tag === tagName) {
+            openStack.splice(i);
+            break;
+          }
+        }
+      } else {
+        openStack.push({ tag: tagName, openMarkup: match[0] });
+      }
+    }
+
+    const suffix = [...openStack]
+      .reverse()
+      .map((item) => `</${item.tag}>`)
+      .join('');
+
+    let balanced = `${prefix}${part}${suffix}`;
+    const emptyWrapperRe = /<(div|span|p)[^>]*>\s*<\/\1>/gi;
+    while (emptyWrapperRe.test(balanced)) {
+      balanced = balanced.replace(emptyWrapperRe, '');
+    }
+    balanced = balanced.trim();
+
+    if (balanced) {
+      segments.push({ type: 'html', html: balanced });
+    }
+  }
+
+  return segments;
+}
+
