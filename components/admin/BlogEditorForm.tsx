@@ -24,6 +24,7 @@ import {
   BLOG_CATEGORIES,
   BLOG_TAG_SUGGESTIONS,
   BLOG_THUMBNAIL_PRESETS,
+  deriveExcerptFromContent,
   estimateReadTime,
   parseBlogTags,
   slugifyBlogTitle,
@@ -251,9 +252,9 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
       author: author.trim() || writers[0]?.name || 'Drivvize Engineering',
       readTime: readTime.trim() || autoEstimatedReadTime,
       coverImage: coverImage.trim() || null,
-      excerpt: excerpt.trim() || title.trim().slice(0, 160),
+      excerpt: excerpt.trim() || deriveExcerptFromContent(content, title) || '',
       content: content.trim(),
-      documentName: documentUrl.trim() ? documentName.trim() || 'Attachment.pdf' : null,
+      documentName: documentUrl.trim() ? documentName.trim() || 'Attached_Document' : null,
       documentSize: documentUrl.trim() ? documentSize.trim() || null : null,
       documentUrl: documentUrl.trim() || null,
       isPublished: publishTarget,
@@ -337,7 +338,8 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
     tags,
     excerpt:
       excerpt.trim() ||
-      'Your short excerpt will appear here on the official Drivvize blog card.',
+      deriveExcerptFromContent(content, title) ||
+      'A short summary or opening lines from your article body will appear here.',
     image: coverImage.trim() || BLOG_THUMBNAIL_PRESETS[0].url,
     author: author.trim() || 'Drivvize Engineering',
     publishedAt: publishedDate ? `${publishedDate}T12:00:00.000Z` : new Date().toISOString(),
@@ -981,14 +983,13 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
             </div>
 
             <p className="text-[11px] leading-relaxed text-ink/55">
-              Optional downloadable PDF or deck rendered inside the article page.
+              Optional downloadable file (PDF, Excel XLSX, Word DOCX, PPTX, CSV, ZIP, etc.) rendered inside the article page.
             </p>
 
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px] font-bold text-ink transition-colors hover:bg-slate-100">
-              {isUploadingDoc ? 'Reading...' : 'Upload PDF / Document'}
+              {isUploadingDoc ? 'Reading...' : 'Upload Document (Any Type)'}
               <input
                 type="file"
-                accept=".pdf,application/pdf,.doc,.docx,.ppt,.pptx"
                 onChange={handleDocumentFileChange}
                 className="sr-only"
               />
@@ -999,7 +1000,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
                 type="text"
                 value={documentName}
                 onChange={(e) => setDocumentName(e.target.value)}
-                placeholder="File label (e.g. Drivvize_AI_Guide.pdf)"
+                placeholder="File label (e.g. Safety_Checklist.xlsx or Guide.pdf)"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
               />
               <div className="grid grid-cols-2 gap-2">
@@ -1012,7 +1013,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
                 />
                 <input
                   type="text"
-                  value={documentUrl.startsWith('data:') ? '(Uploaded PDF)' : documentUrl}
+                  value={documentUrl.startsWith('data:') ? '(Uploaded File Attached)' : documentUrl}
                   onChange={(e) => setDocumentUrl(e.target.value)}
                   readOnly={documentUrl.startsWith('data:')}
                   placeholder="Or paste URL"

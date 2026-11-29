@@ -79,12 +79,18 @@ export default async function BlogPostPage({ params }: Props) {
         .set({ views: sql`${blogs.views} + 1` })
         .where(eq(blogs.id, result.id));
 
+      const rawExcerpt = (result.excerpt || '').trim();
+      const distinctExcerpt =
+        rawExcerpt && rawExcerpt.toLowerCase() !== result.title.trim().toLowerCase()
+          ? rawExcerpt
+          : '';
+
       article = {
         slug: result.slug,
         title: result.title,
         category: result.category || 'Functional Safety',
         tags: parseBlogTags(result.tags),
-        excerpt: result.excerpt || '',
+        excerpt: distinctExcerpt,
         image: result.coverImage || IMG.aerialRoad,
         author: result.author || 'Drivvize Engineering',
         publishedAt: (result.publishedAt ?? result.createdAt).toISOString(),

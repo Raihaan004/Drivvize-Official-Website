@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { blogs } from '@/lib/db/schema';
 import { getAdminSession } from '@/lib/adminAuth';
 import {
+  deriveExcerptFromContent,
   estimateReadTime,
   parseBlogTags,
   serializeBlogTags,
@@ -89,7 +90,7 @@ export async function PUT(
 
     const excerpt =
       typeof body.excerpt === 'string'
-        ? body.excerpt.trim() || title.slice(0, 160)
+        ? body.excerpt.trim() || deriveExcerptFromContent(content, title) || null
         : existing.excerpt;
     const category =
       typeof body.category === 'string' && body.category.trim()
@@ -124,8 +125,8 @@ export async function PUT(
       ? body.documentName === null
         ? null
         : typeof body.documentName === 'string'
-        ? body.documentName.trim() || 'Attachment.pdf'
-        : existing.documentName || 'Attachment.pdf'
+        ? body.documentName.trim() || 'Attached_Document'
+        : existing.documentName || 'Attached_Document'
       : null;
     const documentSize = documentUrl
       ? body.documentSize === null

@@ -1,7 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { blogComments, blogEngagements, blogs, blogWriters } from '@/lib/db/schema';
-import { slugifyBlogTitle, type DbBlogRow } from './blogConstants';
+import { resolveBlogExcerpt, slugifyBlogTitle, type DbBlogRow } from './blogConstants';
 import type { PublicBlogComment } from '@/components/blog/BlogComments';
 
 export interface PublicAuthorProfile {
@@ -31,6 +31,7 @@ export async function getPublishedBlogRows(limit?: number): Promise<DbBlogRow[]>
         title: blogs.title,
         slug: blogs.slug,
         excerpt: blogs.excerpt,
+        content: blogs.content,
         category: blogs.category,
         tags: blogs.tags,
         author: blogs.author,
@@ -47,7 +48,16 @@ export async function getPublishedBlogRows(limit?: number): Promise<DbBlogRow[]>
     const rows = typeof limit === 'number' ? await query.limit(limit) : await query;
 
     return rows.map((row) => ({
-      ...row,
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      excerpt: resolveBlogExcerpt(row.excerpt, row.content, row.title),
+      category: row.category,
+      tags: row.tags,
+      author: row.author,
+      readTime: row.readTime,
+      coverImage: row.coverImage,
+      views: row.views,
       publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
       createdAt: row.createdAt.toISOString(),
     }));

@@ -109,10 +109,10 @@ export function formatFileSizeLabel(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function readDocumentAsDataUrl(file: File, maxBytes = 5 * 1024 * 1024): Promise<string> {
+export function readDocumentAsDataUrl(file: File, maxBytes = 10 * 1024 * 1024): Promise<string> {
   return new Promise((resolve, reject) => {
     if (file.size > maxBytes) {
-      reject(new Error('Document must be 5 MB or smaller for direct upload (or paste an external URL).'));
+      reject(new Error('Document must be 10 MB or smaller for direct upload (or paste an external URL).'));
       return;
     }
 

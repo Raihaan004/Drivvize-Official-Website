@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { blogs } from '@/lib/db/schema';
 import { getAdminSession } from '@/lib/adminAuth';
 import {
+  deriveExcerptFromContent,
   estimateReadTime,
   parseBlogTags,
   serializeBlogTags,
@@ -85,14 +86,14 @@ export async function POST(req: Request) {
       .values({
         title,
         slug: finalSlug,
-        excerpt: excerpt || title.slice(0, 160),
+        excerpt: excerpt || deriveExcerptFromContent(content, title) || null,
         content,
         category: category || 'Functional Safety',
         tags,
         author: author || 'Drivvize Engineering',
         coverImage: coverImage || null,
         readTime: readTime || estimateReadTime(content),
-        documentName: documentUrl ? documentName || 'Attachment.pdf' : null,
+        documentName: documentUrl ? documentName || 'Attached_Document' : null,
         documentSize: documentUrl ? documentSize || null : null,
         documentUrl: documentUrl || null,
         isPublished,

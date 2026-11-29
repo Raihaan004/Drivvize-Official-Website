@@ -165,12 +165,78 @@ export function mergeBlogCards(dbRows: DbBlogRow[]): BlogCardData[] {
     category: b.category || 'Functional Safety',
     tags: parseBlogTags(b.tags),
     excerpt:
-      b.excerpt ||
-      'Technical engineering insights on automotive functional safety and cybersecurity.',
+      b.excerpt && b.excerpt.trim().toLowerCase() !== b.title.trim().toLowerCase()
+        ? b.excerpt
+        : '',
     image: b.coverImage || BLOG_FALLBACK_IMAGES[idx % BLOG_FALLBACK_IMAGES.length],
     author: b.author || 'Drivvize Engineering',
     publishedAt: b.publishedAt || b.createdAt,
     readTimeLabel: b.readTime || '5 min read',
   }));
+}
+
+/**
+ * Extracts a readable plain-text snippet from article HTML or Markdown content.
+ */
+export function deriveExcerptFromContent(
+  content: string,
+  title = '',
+  maxLength = 175,
+): string {
+  if (!content || !content.trim()) return '';
+
+  let plain = content
+    .replace(/<figure[^>]*data-video-embed="true"[^>]*>[\s\S]*?<\/figure>/gi, ' ')
+    .replace(/<(script|style|iframe|video|figcaption)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<\/(p|div|h[1-6]|li|tr|blockquote)>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^[#>*`-\s]+/gm, '')
+    .replace(/[*_`]/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const cleanTitle = title.trim();
+  if (cleanTitle && plain.toLowerCase().startsWith(cleanTitle.toLowerCase())) {
+    const remainder = plain.slice(cleanTitle.length).replace(/^[\s:\-–—·]+/, '').trim();
+    if (remainder) {
+      plain = remainder;
+    } else {
+      return '';
+    }
+  }
+
+  if (!plain) return '';
+  if (plain.length <= maxLength) return plain;
+
+  const sliced = plain.slice(0, maxLength);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const cutoff = lastSpace > maxLength * 0.55 ? lastSpace : maxLength;
+  return `${sliced.slice(0, cutoff).trim()}…`;
+}
+
+/**
+ * Returns the custom excerpt if distinct from the title; otherwise derives one from the article body.
+ */
+export function resolveBlogExcerpt(
+  rawExcerpt: string | null | undefined,
+  content: string | null | undefined,
+  title: string,
+  maxLength = 175,
+): string {
+  const cleanExcerpt = (rawExcerpt ?? '').trim();
+  if (cleanExcerpt && cleanExcerpt.toLowerCase() !== title.trim().toLowerCase()) {
+    return cleanExcerpt;
+  }
+  return deriveExcerptFromContent(content ?? '', title, maxLength);
 }
 

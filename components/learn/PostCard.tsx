@@ -75,13 +75,16 @@ export default function PostCard({
         {post.title}
       </h3>
 
-      <p
-        className={`mt-4 line-clamp-3 leading-relaxed text-ink/60 ${
-          large ? 'text-[16px]' : 'text-[15px]'
-        }`}
-      >
-        {post.excerpt}
-      </p>
+      {post.excerpt &&
+        post.excerpt.trim().toLowerCase() !== post.title.trim().toLowerCase() && (
+          <p
+            className={`mt-4 line-clamp-3 leading-relaxed text-ink/60 ${
+              large ? 'text-[16px]' : 'text-[15px]'
+            }`}
+          >
+            {post.excerpt}
+          </p>
+        )}
     </>
   );
 

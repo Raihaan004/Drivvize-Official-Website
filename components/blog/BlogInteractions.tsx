@@ -169,6 +169,29 @@ export function BlogStarRating({
   );
 }
 
+function resolveDocumentBadge(name: string, url: string): { label: string; bg: string } {
+  const cleanName = name.split('?')[0].trim();
+  const cleanUrl = url.startsWith('data:') ? '' : url.split('?')[0].trim();
+  const source = cleanName.includes('.') ? cleanName : cleanUrl;
+  const rawExt = source.includes('.') ? source.split('.').pop()?.toUpperCase() ?? '' : '';
+  const ext = rawExt.slice(0, 5) || 'FILE';
+
+  if (ext === 'PDF') return { label: 'PDF', bg: 'bg-[#D9531E]' };
+  if (ext === 'XLSX' || ext === 'XLS' || ext === 'XLSM' || ext === 'CSV' || ext === 'ODS') {
+    return { label: ext, bg: 'bg-[#107C41]' };
+  }
+  if (ext === 'DOCX' || ext === 'DOC' || ext === 'RTF' || ext === 'ODT') {
+    return { label: ext, bg: 'bg-[#185ABD]' };
+  }
+  if (ext === 'PPTX' || ext === 'PPT' || ext === 'ODP') {
+    return { label: ext, bg: 'bg-[#C43E1C]' };
+  }
+  if (ext === 'TXT' || ext === 'MD' || ext === 'JSON' || ext === 'XML' || ext === 'YAML') {
+    return { label: ext, bg: 'bg-slate-700' };
+  }
+  return { label: ext, bg: 'bg-deep' };
+}
+
 export function BlogDocumentCard({
   documentName,
   documentSize,
@@ -180,9 +203,12 @@ export function BlogDocumentCard({
 }) {
   if (!documentUrl) return null;
 
-  const title = documentName || 'Attached_Document.pdf';
+  const title = documentName || 'Attached_Document';
   const isExternal = /^https?:\/\//i.test(documentUrl);
-  const subtitle = documentSize ? `Download PDF · ${documentSize}` : 'Download attached document';
+  const badge = resolveDocumentBadge(title, documentUrl);
+  const subtitle = documentSize
+    ? `Download ${badge.label} · ${documentSize}`
+    : `Download ${badge.label} document`;
 
   return (
     <div className="print:hidden my-10">
@@ -194,8 +220,12 @@ export function BlogDocumentCard({
         className="group flex items-center justify-between gap-4 rounded-xl border border-ink/15 bg-white px-5 py-4 transition-all hover:border-ink/35 hover:bg-paper/60 hover:shadow-sm"
       >
         <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#D9531E] text-white shadow-xs">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider">PDF</span>
+          <div
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${badge.bg} px-1 text-white shadow-xs`}
+          >
+            <span className="truncate text-[10px] font-extrabold uppercase tracking-wider">
+              {badge.label}
+            </span>
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-ink group-hover:text-deep sm:text-[15px]">
