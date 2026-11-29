@@ -1,9 +1,20 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, Newspaper, PenSquare, RefreshCw, Search, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  ExternalLink,
+  Eye,
+  FileEdit,
+  Newspaper,
+  PenSquare,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { BLOG_FALLBACK_IMAGES, formatBlogDate } from '@/lib/blogConstants';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 
 interface Blog {
   id: number;
@@ -34,7 +45,7 @@ export default function AdminBlogsPage() {
       setIsLoading(true);
       const res = await fetch('/api/admin/blogs');
       const data = await res.json();
-      if (data?.success) {
+      if (data.success) {
         setBlogsList(data.blogs || []);
       }
     } catch (err) {
@@ -45,49 +56,53 @@ export default function AdminBlogsPage() {
   };
 
   useEffect(() => {
-    let isMounted = true;
+    let mounted = true;
     fetch('/api/admin/blogs')
       .then((res) => res.json())
       .then((data) => {
-        if (isMounted && data?.success) {
+        if (mounted && data.success) {
           setBlogsList(data.blogs || []);
         }
       })
       .catch((err) => {
-        if (isMounted) console.error('Failed to load blogs:', err);
+        if (mounted) console.error('Failed to load blogs:', err);
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (mounted) setIsLoading(false);
       });
-
     return () => {
-      isMounted = false;
+      mounted = false;
     };
   }, []);
 
   const handleTogglePublish = async (blog: Blog) => {
     setTogglingId(blog.id);
     try {
+      const nextPublished = !blog.isPublished;
       const res = await fetch(`/api/admin/blogs/${blog.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isPublished: !blog.isPublished }),
+        body: JSON.stringify({
+          isPublished: nextPublished,
+          publishedAt:
+            nextPublished && !blog.publishedAt
+              ? new Date().toISOString()
+              : blog.publishedAt,
+        }),
       });
       const data = await res.json();
-      if (res.ok && data?.success && data.blog) {
-        setBlogsList((prev) => prev.map((b) => (b.id === blog.id ? data.blog : b)));
-      } else {
-        alert(data?.error || 'Failed to update publish status');
+      if (data.success && data.blog) {
+        setBlogsList((prev) => prev.map((item) => (item.id === blog.id ? data.blog : item)));
       }
-    } catch {
-      alert('Error communicating with server');
+    } catch (err) {
+      console.error('Failed to toggle publish state:', err);
     } finally {
       setTogglingId(null);
     }
   };
 
   const handleDelete = async (id: number, title: string) => {
-    if (!confirm(`Are you sure you want to delete "${title}"? This cannot be undone.`)) {
+    if (!confirm(`Are you sure you want to delete "${title}"? This action cannot be undone.`)) {
       return;
     }
 
@@ -95,17 +110,25 @@ export default function AdminBlogsPage() {
     try {
       const res = await fetch(`/api/admin/blogs/${id}`, { method: 'DELETE' });
       const data = await res.json();
-      if (data?.success) {
-        setBlogsList((prev) => prev.filter((b) => b.id !== id));
+      if (data.success) {
+        setBlogsList((prev) => prev.filter((item) => item.id !== id));
       } else {
         alert(data.error || 'Failed to delete blog post');
       }
-    } catch {
-      alert('Error communicating with server');
+    } catch (err) {
+      console.error('Delete error:', err);
+      alert('Network error deleting article');
     } finally {
       setDeletingId(null);
     }
   };
+
+  const stats = useMemo(() => {
+    const published = blogsList.filter((b) => b.isPublished).length;
+    const drafts = blogsList.length - published;
+    const totalViews = blogsList.reduce((acc, b) => acc + (b.views || 0), 0);
+    return { total: blogsList.length, published, drafts, totalViews };
+  }, [blogsList]);
 
   const filteredBlogs = blogsList.filter((b) => {
     const query = searchTerm.toLowerCase();
@@ -126,73 +149,137 @@ export default function AdminBlogsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand">
-            Content Publishing
-          </span>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Blog Articles
-          </h1>
-          <p className="mt-1 text-xs text-ink/60 sm:text-sm">
-            Create, edit, and publish articles directly to the public blog and Learn page.
-          </p>
+      <AdminPageHeader
+        eyebrow="Content Publishing"
+        title="Blog Posts"
+        description="Create, edit, publish, and manage engineering articles synced to /blog and /learn."
+        actions={
+          <>
+            <Link
+              href="/admin/blogs/overview"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-ink/75 transition-colors hover:bg-slate-50"
+            >
+              <span>Analytics</span>
+            </Link>
+
+            <Link
+              href="/blog"
+              target="_blank"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-ink/75 transition-colors hover:bg-slate-50"
+            >
+              <span>Public Blog</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+
+            <button
+              type="button"
+              onClick={loadBlogs}
+              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-ink/75 transition-colors hover:bg-slate-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Refresh</span>
+            </button>
+
+            <Link
+              href="/admin/blogs/new"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-signal px-4 py-2 text-xs font-bold text-ink shadow-xs transition-colors hover:bg-yellow-400"
+            >
+              <PenSquare className="h-3.5 w-3.5" />
+              <span>Write New Article</span>
+            </Link>
+          </>
+        }
+      />
+
+      {/* Editorial Summary Strip */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-deep" />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink/50">
+                Total Articles
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">{stats.total}</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-deep">
+              <Newspaper className="h-4 w-4" />
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/blog"
-            target="_blank"
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-ink/75 transition-colors hover:bg-slate-50"
-          >
-            <span>View Public Blog</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
-
-          <button
-            type="button"
-            onClick={loadBlogs}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-ink/75 transition-colors hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Refresh</span>
-          </button>
-
-          <Link
-            href="/admin/blogs/new"
-            className="inline-flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-xs font-bold text-ink shadow-xs transition-all hover:bg-yellow-400"
-          >
-            <PenSquare className="h-3.5 w-3.5" />
-            <span>Write New Article</span>
-          </Link>
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-600" />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink/50">
+                Published Live
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">
+                {stats.published}
+              </p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="h-4 w-4" />
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* Filter and Search Bar */}
-      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-amber-500" />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink/50">Drafts</p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">{stats.drafts}</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <FileEdit className="h-4 w-4" />
+            </div>
+          </div>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-brand" />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink/50">
+                Total Reads
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">
+                {stats.totalViews}
+              </p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-deep">
+              <Eye className="h-4 w-4" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Search & Segmented Filters */}
+      <div className="space-y-3 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
         <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
           <div className="relative max-w-md flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink/40" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by title, author, category, or slug..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-xs text-ink placeholder-ink/40 transition-colors focus:border-brand focus:bg-white focus:outline-none sm:text-sm"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-4 pl-10 text-xs text-ink placeholder-ink/40 transition-colors focus:border-brand focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
             {(['ALL', 'PUBLISHED', 'DRAFT'] as const).map((status) => (
               <button
                 key={status}
                 type="button"
                 onClick={() => setSelectedStatus(status)}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
                   selectedStatus === status
-                    ? 'bg-ink text-white'
-                    : 'bg-slate-100 text-ink/70 hover:bg-slate-200'
+                    ? 'bg-white text-ink shadow-xs'
+                    : 'text-ink/65 hover:text-ink'
                 }`}
               >
                 {status === 'ALL' ? 'All Status' : status === 'PUBLISHED' ? 'Published' : 'Drafts'}
@@ -201,13 +288,13 @@ export default function AdminBlogsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto border-t border-slate-100 pt-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 pt-3">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 selectedCategory === cat
                   ? 'bg-deep text-white'
                   : 'bg-slate-100 text-ink/70 hover:bg-slate-200'
@@ -219,8 +306,8 @@ export default function AdminBlogsPage() {
         </div>
       </div>
 
-      {/* Table Container */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs">
+      {/* Articles Table */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-center text-sm text-ink/45">
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-brand border-t-transparent" />
@@ -232,14 +319,14 @@ export default function AdminBlogsPage() {
               <Newspaper className="h-6 w-6" />
             </div>
             <h3 className="text-base font-bold text-ink">No articles found</h3>
-            <p className="mb-5 mt-1 text-xs text-ink/60">
+            <p className="mt-1 mb-5 text-xs text-ink/60">
               {searchTerm || selectedStatus !== 'ALL' || selectedCategory !== 'ALL'
                 ? 'No blog articles match your current filter criteria.'
                 : 'Get started by creating your very first engineering blog post.'}
             </p>
             <Link
               href="/admin/blogs/new"
-              className="inline-flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-xs font-bold text-ink hover:bg-yellow-400"
+              className="inline-flex items-center gap-2 rounded-xl bg-signal px-5 py-2.5 text-xs font-bold text-ink hover:bg-yellow-400"
             >
               <span>Write First Article</span>
             </Link>
@@ -249,12 +336,12 @@ export default function AdminBlogsPage() {
             <table className="w-full border-collapse text-left text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-ink/55">
-                  <th className="px-6 py-4">Article</th>
-                  <th className="px-4 py-4">Category</th>
-                  <th className="px-4 py-4">Author &amp; Read</th>
-                  <th className="px-4 py-4">Status</th>
-                  <th className="px-4 py-4">Published</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th className="px-6 py-3.5">Article</th>
+                  <th className="px-4 py-3.5">Category</th>
+                  <th className="px-4 py-3.5">Author &amp; Reads</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-4 py-3.5">Published</th>
+                  <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -273,9 +360,12 @@ export default function AdminBlogsPage() {
                             className="h-14 w-20 shrink-0 rounded-xl border border-slate-200 bg-slate-50 object-cover"
                           />
                           <div className="min-w-0">
-                            <p className="line-clamp-1 text-sm font-bold leading-snug text-ink sm:text-[15px]">
+                            <Link
+                              href={`/admin/blogs/${b.id}`}
+                              className="line-clamp-1 text-sm font-bold leading-snug text-ink hover:text-deep sm:text-[15px]"
+                            >
                               {b.title}
-                            </p>
+                            </Link>
                             <p className="mt-0.5 truncate font-mono text-xs text-ink/45">
                               /blog/{b.slug}
                             </p>
@@ -287,7 +377,7 @@ export default function AdminBlogsPage() {
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-4">
-                        <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-deep">
+                        <span className="inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-deep">
                           {b.category}
                         </span>
                       </td>
@@ -305,7 +395,7 @@ export default function AdminBlogsPage() {
                           disabled={togglingId === b.id}
                           onClick={() => handleTogglePublish(b)}
                           title="Click to toggle Published / Draft"
-                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-opacity disabled:opacity-50 ${
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-opacity disabled:opacity-50 ${
                             b.isPublished
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                               : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
@@ -333,14 +423,14 @@ export default function AdminBlogsPage() {
                           <Link
                             href={`/blog/${b.slug}`}
                             target="_blank"
-                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-deep hover:bg-slate-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-deep hover:bg-slate-50"
                           >
                             View
                           </Link>
                         )}
                         <Link
                           href={`/admin/blogs/${b.id}`}
-                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-ink hover:bg-slate-200"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-ink hover:bg-slate-200"
                         >
                           Edit
                         </Link>
@@ -348,7 +438,7 @@ export default function AdminBlogsPage() {
                           type="button"
                           disabled={deletingId === b.id}
                           onClick={() => handleDelete(b.id, b.title)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-100 disabled:opacity-50"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-100 disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>{deletingId === b.id ? '...' : 'Delete'}</span>

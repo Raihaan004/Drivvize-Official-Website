@@ -397,7 +397,7 @@ function ContactInboxInner() {
       </div>
 
       {/* Main Split Inbox Workspace */}
-      <div className="flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs lg:h-[calc(100vh-12.5rem)] lg:min-h-[640px] lg:flex-row">
+      <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs lg:h-[calc(100vh-11.5rem)] lg:min-h-[640px] lg:flex-row">
         {/* LEFT PANE: Conversations List */}
         <aside className="flex w-full shrink-0 flex-col border-b border-slate-200/80 bg-white lg:w-[320px] lg:border-b-0 lg:border-r">
           {/* Conversation Filter & Search Header */}

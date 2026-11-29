@@ -15,6 +15,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 
 interface ContactReplyItem {
   id: number;
@@ -176,39 +177,31 @@ export default function AdminContactOverviewPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand">
-            Inbound Leads &amp; Messaging
-          </span>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Contact Overview
-          </h1>
-          <p className="mt-1 text-xs text-ink/60 sm:text-sm">
-            Track website contact inquiries, email notifications, and team replies.
-          </p>
-        </div>
+      <AdminPageHeader
+        eyebrow="Inbound Leads & Messaging"
+        title="Contact Overview"
+        description="Track website contact inquiries, email notifications, and team replies."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={fetchInquiries}
+              className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-ink/75 transition-colors hover:bg-slate-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Refresh</span>
+            </button>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={fetchInquiries}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-ink/75 transition-colors hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Refresh</span>
-          </button>
-
-          <Link
-            href="/admin/inquiries/inbox"
-            className="inline-flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-xs font-bold text-ink shadow-xs transition-colors hover:bg-yellow-400"
-          >
-            <Inbox className="h-4 w-4" />
-            <span>Open Contact Inbox</span>
-          </Link>
-        </div>
-      </div>
+            <Link
+              href="/admin/inquiries/inbox"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-signal px-4 py-2 text-xs font-bold text-ink shadow-xs transition-colors hover:bg-yellow-400"
+            >
+              <Inbox className="h-4 w-4" />
+              <span>Open Contact Inbox</span>
+            </Link>
+          </>
+        }
+      />
 
       {/* Email Forwarding Config Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-3.5 text-xs shadow-xs">

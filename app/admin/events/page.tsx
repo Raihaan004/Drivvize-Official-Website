@@ -1,10 +1,22 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Calendar, ExternalLink, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import {
+  Calendar,
+  Clock,
+  ExternalLink,
+  History,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 import { IMG } from '@/components/premium-home/data';
 import type { DbEventSerialized } from '@/lib/eventConstants';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 
 interface RegistrationRow {
   id: number;
@@ -36,7 +48,7 @@ export default function AdminEventsPage() {
       setIsLoading(true);
       const res = await fetch('/api/admin/events');
       const data = await res.json();
-      if (data?.success) {
+      if (data.success) {
         setEventsList(data.events || []);
       }
     } catch (err) {
@@ -51,7 +63,7 @@ export default function AdminEventsPage() {
     fetch('/api/admin/events')
       .then((res) => res.json())
       .then((data) => {
-        if (mounted && data?.success) {
+        if (mounted && data.success) {
           setEventsList(data.events || []);
         }
       })
@@ -75,11 +87,11 @@ export default function AdminEventsPage() {
         body: JSON.stringify({ isPublished: !ev.isPublished }),
       });
       const data = await res.json();
-      if (res.ok && data?.success && data.event) {
+      if (data.success && data.event) {
         setEventsList((prev) =>
           prev.map((item) =>
             item.id === ev.id
-              ? { ...data.event, registrationCount: item.registrationCount }
+              ? { ...data.event, registrationCount: ev.registrationCount }
               : item,
           ),
         );
@@ -90,15 +102,15 @@ export default function AdminEventsPage() {
   };
 
   const handleDelete = async (id: number, title: string) => {
-    if (!confirm(`Are you sure you want to delete "${title}"?`)) return;
+    if (!confirm(`Delete event "${title}"? This action cannot be undone.`)) return;
     setDeletingId(id);
     try {
       const res = await fetch(`/api/admin/events/${id}`, { method: 'DELETE' });
       const data = await res.json();
-      if (res.ok && data?.success) {
+      if (data.success) {
         setEventsList((prev) => prev.filter((item) => item.id !== id));
       } else {
-        alert(data?.error || 'Failed to delete event');
+        alert(data.error || 'Failed to delete event');
       }
     } finally {
       setDeletingId(null);
@@ -113,7 +125,7 @@ export default function AdminEventsPage() {
         `/api/admin/events/registrations?slug=${encodeURIComponent(ev.slug)}`,
       );
       const data = await res.json();
-      if (data?.success) {
+      if (data.success) {
         setRegistrations(data.registrations || []);
       }
     } finally {
@@ -143,6 +155,13 @@ export default function AdminEventsPage() {
     }
   };
 
+  const stats = useMemo(() => {
+    const upcoming = eventsList.filter((e) => e.status === 'upcoming').length;
+    const past = eventsList.filter((e) => e.status === 'past').length;
+    const totalRegs = eventsList.reduce((acc, e) => acc + (e.registrationCount ?? 0), 0);
+    return { total: eventsList.length, upcoming, past, totalRegs };
+  }, [eventsList]);
+
   const filteredEvents = eventsList.filter((ev) => {
     const q = searchTerm.toLowerCase();
     const matchesSearch =
@@ -157,95 +176,160 @@ export default function AdminEventsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand">
-            Trainings &amp; Conferences
-          </span>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Events Manager
-          </h1>
-          <p className="mt-1 text-xs text-ink/60 sm:text-sm">
-            Post upcoming workshops, webinars, and past conference appearances to /events.
-          </p>
+      <AdminPageHeader
+        eyebrow="Trainings & Conferences"
+        title="Events Manager"
+        description="Post upcoming workshops, webinars, and past conference appearances synced to /events."
+        actions={
+          <>
+            <Link
+              href="/events"
+              target="_blank"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-ink/75 hover:bg-slate-50"
+            >
+              <span>Public Events</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+            <button
+              type="button"
+              onClick={loadEvents}
+              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-ink/75 hover:bg-slate-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Refresh</span>
+            </button>
+            <Link
+              href="/admin/events/new"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-signal px-4 py-2 text-xs font-bold text-ink shadow-xs hover:bg-yellow-400"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Post New Event</span>
+            </Link>
+          </>
+        }
+      />
+
+      {/* Event Metrics Row */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-deep" />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink/50">
+                Total Events
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">{stats.total}</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-deep">
+              <Calendar className="h-4 w-4" />
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/events"
-            target="_blank"
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-ink/75 hover:bg-slate-50"
-          >
-            <span>View Public Events</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
-          <button
-            type="button"
-            onClick={loadEvents}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-ink/75 hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Refresh</span>
-          </button>
-          <Link
-            href="/admin/events/new"
-            className="inline-flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-xs font-bold text-ink shadow-xs hover:bg-yellow-400"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Post New Event</span>
-          </Link>
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-600" />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink/50">
+                Upcoming
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">
+                {stats.upcoming}
+              </p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <Clock className="h-4 w-4" />
+            </div>
+          </div>
         </div>
-      </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-indigo-600" />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink/50">
+                Past Archive
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">{stats.past}</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+              <History className="h-4 w-4" />
+            </div>
+          </div>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-brand" />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink/50">
+                Registrations
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">
+                {stats.totalRegs}
+              </p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-deep">
+              <Users className="h-4 w-4" />
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Filters */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-        <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+        <div className="flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:items-center">
           <div className="relative max-w-md flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink/40" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search events by title, host, location, or slug..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none sm:text-sm"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-4 pl-10 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(['ALL', 'upcoming', 'past'] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStatusFilter(s)}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                  statusFilter === s
-                    ? 'bg-ink text-white'
-                    : 'bg-slate-100 text-ink/70 hover:bg-slate-200'
-                }`}
-              >
-                {s === 'ALL' ? 'All Status' : s === 'upcoming' ? 'Upcoming' : 'Past'}
-              </button>
-            ))}
-            {(['ALL', 'internal', 'external'] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setKindFilter(k)}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                  kindFilter === k
-                    ? 'bg-deep text-white'
-                    : 'bg-slate-100 text-ink/70 hover:bg-slate-200'
-                }`}
-              >
-                {k === 'ALL' ? 'All Types' : k === 'internal' ? 'Internal' : 'External'}
-              </button>
-            ))}
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+              {(['ALL', 'upcoming', 'past'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatusFilter(s)}
+                  className={`cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold ${
+                    statusFilter === s
+                      ? 'bg-white text-ink shadow-xs'
+                      : 'text-ink/65 hover:text-ink'
+                  }`}
+                >
+                  {s === 'ALL' ? 'All Status' : s === 'upcoming' ? 'Upcoming' : 'Past'}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+              {(['ALL', 'internal', 'external'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKindFilter(k)}
+                  className={`cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold ${
+                    kindFilter === k
+                      ? 'bg-deep text-white shadow-xs'
+                      : 'text-ink/65 hover:text-ink'
+                  }`}
+                >
+                  {k === 'ALL' ? 'All Types' : k === 'internal' ? 'Internal' : 'External'}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
       {/* Events Table */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-sm text-ink/45">
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-brand border-t-transparent" />
@@ -257,12 +341,12 @@ export default function AdminEventsPage() {
               <Calendar className="h-6 w-6" />
             </div>
             <h3 className="text-base font-bold text-ink">No events found</h3>
-            <p className="mb-5 mt-1 text-xs text-ink/60">
+            <p className="mt-1 mb-5 text-xs text-ink/60">
               Create your first event or adjust your filters.
             </p>
             <Link
               href="/admin/events/new"
-              className="inline-flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-xs font-bold text-ink"
+              className="inline-flex items-center gap-2 rounded-xl bg-signal px-5 py-2.5 text-xs font-bold text-ink hover:bg-yellow-400"
             >
               Post New Event
             </Link>
@@ -272,12 +356,12 @@ export default function AdminEventsPage() {
             <table className="w-full border-collapse text-left text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-ink/55">
-                  <th className="px-6 py-4">Event</th>
-                  <th className="px-4 py-4">Type &amp; Format</th>
-                  <th className="px-4 py-4">Schedule</th>
-                  <th className="px-4 py-4">Registration</th>
-                  <th className="px-4 py-4">Visibility</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th className="px-6 py-3.5">Event</th>
+                  <th className="px-4 py-3.5">Type &amp; Format</th>
+                  <th className="px-4 py-3.5">Schedule</th>
+                  <th className="px-4 py-3.5">Registration</th>
+                  <th className="px-4 py-3.5">Visibility</th>
+                  <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -292,9 +376,14 @@ export default function AdminEventsPage() {
                         />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="line-clamp-1 text-sm font-bold text-ink">{ev.title}</p>
+                            <Link
+                              href={`/admin/events/${ev.id}`}
+                              className="line-clamp-1 text-sm font-bold text-ink hover:text-deep"
+                            >
+                              {ev.title}
+                            </Link>
                             {ev.isFeatured && (
-                              <span className="rounded-full bg-signal px-2.5 py-0.5 text-[10px] font-bold uppercase text-ink">
+                              <span className="rounded-md bg-signal px-2 py-0.5 text-[10px] font-bold uppercase text-ink">
                                 Featured
                               </span>
                             )}
@@ -311,7 +400,7 @@ export default function AdminEventsPage() {
 
                     <td className="whitespace-nowrap px-4 py-4">
                       <div className="flex flex-col gap-1">
-                        <span className="inline-block w-fit rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold capitalize text-deep">
+                        <span className="inline-block w-fit rounded-lg bg-blue-50 px-2.5 py-0.5 text-xs font-bold capitalize text-deep">
                           {ev.kind}
                         </span>
                         <span className="text-xs text-ink/60">
@@ -345,7 +434,7 @@ export default function AdminEventsPage() {
                           href={ev.registrationUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-deep hover:bg-blue-100"
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-deep hover:bg-blue-100"
                         >
                           <span>Google Form</span>
                           <ExternalLink className="h-3 w-3" />
@@ -354,7 +443,7 @@ export default function AdminEventsPage() {
                         <button
                           type="button"
                           onClick={() => openRegistrationsModal(ev)}
-                          className="cursor-pointer rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-ink hover:bg-slate-100"
+                          className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-ink hover:bg-slate-100"
                         >
                           {ev.registrationCount ?? 0} registered
                         </button>
@@ -366,7 +455,7 @@ export default function AdminEventsPage() {
                         type="button"
                         disabled={togglingId === ev.id}
                         onClick={() => handleTogglePublish(ev)}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold disabled:opacity-50 ${
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold disabled:opacity-50 ${
                           ev.isPublished
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                             : 'border-amber-200 bg-amber-50 text-amber-700'
@@ -390,14 +479,14 @@ export default function AdminEventsPage() {
                         <Link
                           href={`/events#${ev.slug}`}
                           target="_blank"
-                          className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-deep hover:bg-slate-50"
+                          className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-deep hover:bg-slate-50"
                         >
                           View
                         </Link>
                       )}
                       <Link
                         href={`/admin/events/${ev.id}`}
-                        className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-ink hover:bg-slate-200"
+                        className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-ink hover:bg-slate-200"
                       >
                         Edit
                       </Link>
@@ -405,7 +494,7 @@ export default function AdminEventsPage() {
                         type="button"
                         disabled={deletingId === ev.id}
                         onClick={() => handleDelete(ev.id, ev.title)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100 disabled:opacity-50"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100 disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>{deletingId === ev.id ? '...' : 'Delete'}</span>
@@ -422,7 +511,7 @@ export default function AdminEventsPage() {
       {/* Registrations Modal */}
       {regsModalEvent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4 backdrop-blur-xs">
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between bg-ink px-6 py-5 text-white">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-signal">
@@ -433,7 +522,7 @@ export default function AdminEventsPage() {
               <button
                 type="button"
                 onClick={() => setRegsModalEvent(null)}
-                className="cursor-pointer rounded-full p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
+                className="cursor-pointer rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
