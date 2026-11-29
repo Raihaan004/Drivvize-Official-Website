@@ -23,8 +23,10 @@ import {
   Underline,
   Unlink,
   Upload,
+  Video,
 } from 'lucide-react';
 import { markdownToHtml } from '@/lib/richText';
+import { parseVideoEmbedUrl } from '@/lib/videoEmbed';
 import { compressImageToDataUrl } from './blogEditorHelpers';
 
 interface RichTextEditorProps {
@@ -41,6 +43,7 @@ type OpenMenu =
   | 'color'
   | 'highlight'
   | 'link'
+  | 'video'
   | 'image'
   | 'table'
   | 'align'
@@ -111,6 +114,10 @@ export function RichTextEditor({ value, onChange, fullWidth = false }: RichTextE
   const [isOl, setIsOl] = useState(false);
   const [isEmpty, setIsEmpty] = useState(() => !value.trim());
   const [linkUrl, setLinkUrl] = useState('https://');
+  const [linkText, setLinkText] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [videoCaption, setVideoCaption] = useState('');
+  const [videoError, setVideoError] = useState('');
   const [imageTab, setImageTab] = useState<'link' | 'upload'>('link');
   const [imageUrl, setImageUrl] = useState('https://');
   const [imageCaption, setImageCaption] = useState('');
@@ -125,7 +132,7 @@ export function RichTextEditor({ value, onChange, fullWidth = false }: RichTextE
 
   const syncPlainMetrics = useCallback((el: HTMLDivElement) => {
     const text = (el.textContent || '').replace(/\u00a0/g, ' ').trim();
-    const hasMedia = Boolean(el.querySelector('img, table'));
+    const hasMedia = Boolean(el.querySelector('img, table, iframe, video, [data-video-embed]'));
     setIsEmpty(text.length === 0 && !hasMedia);
     setWordCount(text ? text.split(/\s+/).length : 0);
   }, []);
@@ -372,14 +379,129 @@ export function RichTextEditor({ value, onChange, fullWidth = false }: RichTextE
     emitChange();
   };
 
-  const applyLink = (e: React.FormEvent) => {
+  const insertVideoAtCursor = useCallback(
+    (rawUrl: string, caption?: string): boolean => {
+      const spec = parseVideoEmbedUrl(rawUrl);
+      if (!spec) {
+        setVideoError(
+          'Enter a valid YouTube, Vimeo, Loom, or direct video (.mp4 / .webm / .ogg) URL.',
+        );
+        return false;
+      }
+
+      const el = editorRef.current;
+      if (!el) return false;
+
+      el.focus();
+      const sel = window.getSelection();
+      let range = savedRangeRef.current;
+      if (!range || !el.contains(range.commonAncestorContainer)) {
+        range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+      }
+
+      const figure = document.createElement('figure');
+      figure.setAttribute('data-video-embed', 'true');
+      figure.setAttribute('data-provider', spec.provider);
+      figure.setAttribute('contenteditable', 'false');
+
+      if (spec.provider === 'video') {
+        const video = document.createElement('video');
+        video.src = spec.embedUrl;
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        figure.appendChild(video);
+      } else {
+        const iframe = document.createElement('iframe');
+        iframe.src = spec.embedUrl;
+        iframe.title = caption?.trim() || 'Embedded video';
+        iframe.setAttribute(
+          'allow',
+          'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+        );
+        iframe.setAttribute('allowfullscreen', 'true');
+        iframe.setAttribute('loading', 'lazy');
+        figure.appendChild(iframe);
+      }
+
+      if (caption?.trim()) {
+        const figcaption = document.createElement('figcaption');
+        figcaption.textContent = caption.trim();
+        figure.appendChild(figcaption);
+      }
+
+      const trailingPara = document.createElement('p');
+      trailingPara.appendChild(document.createElement('br'));
+
+      range.deleteContents();
+      range.insertNode(trailingPara);
+      range.insertNode(figure);
+
+      const nextRange = document.createRange();
+      nextRange.setStart(trailingPara, 0);
+      nextRange.collapse(true);
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(nextRange);
+      }
+      savedRangeRef.current = nextRange.cloneRange();
+
+      setOpenMenu(null);
+      setVideoUrl('');
+      setVideoCaption('');
+      setVideoError('');
+      refreshActiveStates();
+      emitChange();
+      return true;
+    },
+    [emitChange, refreshActiveStates],
+  );
+
+  const applyLink = (e: React.FormEvent, asVideoEmbed = false) => {
     e.preventDefault();
     const url = linkUrl.trim();
     if (!url || url === 'https://') {
       setOpenMenu(null);
       return;
     }
+
+    if (asVideoEmbed && parseVideoEmbedUrl(url)) {
+      insertVideoAtCursor(url);
+      setLinkUrl('https://');
+      setLinkText('');
+      return;
+    }
+
+    const el = editorRef.current;
+    restoreSelection();
+    const sel = window.getSelection();
+    if (el && sel && sel.rangeCount > 0 && sel.isCollapsed) {
+      const range = sel.getRangeAt(0);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.textContent = linkText.trim() || url;
+      range.insertNode(anchor);
+      const nextRange = document.createRange();
+      nextRange.setStartAfter(anchor);
+      nextRange.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(nextRange);
+      savedRangeRef.current = nextRange.cloneRange();
+      setOpenMenu(null);
+      setLinkUrl('https://');
+      setLinkText('');
+      refreshActiveStates();
+      emitChange();
+      return;
+    }
+
     setOpenMenu(null);
+    setLinkUrl('https://');
+    setLinkText('');
     runExec('createLink', url);
   };
 
@@ -467,10 +589,19 @@ export function RichTextEditor({ value, onChange, fullWidth = false }: RichTextE
     const files = Array.from(e.clipboardData.files || []).filter(
       (f) => f.type.startsWith('image/') || /\.avif$/i.test(f.name),
     );
-    if (files.length === 0) return;
-    e.preventDefault();
-    saveSelection();
-    await handleImageFileUpload(files[0]);
+    if (files.length > 0) {
+      e.preventDefault();
+      saveSelection();
+      await handleImageFileUpload(files[0]);
+      return;
+    }
+
+    const pastedText = e.clipboardData.getData('text/plain').trim();
+    if (pastedText && /^https?:\/\/[^\s]+$/i.test(pastedText) && parseVideoEmbedUrl(pastedText)) {
+      e.preventDefault();
+      saveSelection();
+      insertVideoAtCursor(pastedText);
+    }
   };
 
   const insertTableAtCursor = useCallback(
@@ -847,24 +978,28 @@ export function RichTextEditor({ value, onChange, fullWidth = false }: RichTextE
 
         <span className="mx-1 h-5 w-px bg-line" />
 
-        {/* 6. Link & Image */}
+        {/* 6. URL / Video / Image */}
         <div className="relative">
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setOpenMenu(openMenu === 'link' ? null : 'link')}
-            className={`${btnBase} w-8 px-0`}
-            title="Insert link"
-            aria-label="Insert link"
+            onClick={() => {
+              saveSelection();
+              setOpenMenu(openMenu === 'link' ? null : 'link');
+            }}
+            className={`${btnBase} gap-1.5 px-2.5 ${openMenu === 'link' ? btnActive : ''}`}
+            title="Insert URL or embed video link"
+            aria-label="Insert URL"
           >
             <Link2 className="h-4 w-4" />
+            <span className="hidden text-xs font-semibold sm:inline">URL</span>
           </button>
           {openMenu === 'link' && (
-            <div className="absolute left-0 top-full z-30 mt-1.5 w-72 rounded-xl border border-line bg-white p-3 shadow-xl">
+            <div className="absolute left-0 top-full z-30 mt-1.5 w-80 rounded-xl border border-line bg-white p-3.5 shadow-xl">
               <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink/60">
-                Insert Hyperlink
+                Insert URL into Article Body
               </p>
-              <div className="flex items-center gap-1.5">
+              <div className="space-y-2.5">
                 <input
                   type="url"
                   value={linkUrl}
@@ -872,32 +1007,139 @@ export function RichTextEditor({ value, onChange, fullWidth = false }: RichTextE
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      applyLink(e);
+                      const isVideo = Boolean(parseVideoEmbedUrl(linkUrl));
+                      applyLink(e, isVideo);
                     }
                   }}
-                  placeholder="https://www.drivvize.com"
+                  placeholder="https://... or YouTube / Vimeo URL"
                   className="w-full rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
                 />
-                <button
-                  type="button"
-                  onClick={applyLink}
-                  className="shrink-0 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-xs font-bold text-white hover:bg-deep"
-                >
-                  Apply
-                </button>
-                <button
-                  type="button"
-                  title="Remove link"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    setOpenMenu(null);
-                    runExec('unlink');
+                {!parseVideoEmbedUrl(linkUrl) && (
+                  <input
+                    type="text"
+                    value={linkText}
+                    onChange={(e) => setLinkText(e.target.value)}
+                    placeholder="Display text (optional if text selected)"
+                    className="w-full rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
+                  />
+                )}
+                {parseVideoEmbedUrl(linkUrl) && (
+                  <p className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-deep">
+                    Video URL detected — readers will see a preview &amp; play inline on your blog page.
+                  </p>
+                )}
+                <div className="flex items-center gap-1.5">
+                  {parseVideoEmbedUrl(linkUrl) && (
+                    <button
+                      type="button"
+                      onClick={(e) => applyLink(e, true)}
+                      className="flex-1 cursor-pointer rounded-lg bg-signal px-3 py-1.5 text-xs font-bold text-ink hover:bg-yellow-400"
+                    >
+                      Embed Video Player
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => applyLink(e, false)}
+                    className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold ${
+                      parseVideoEmbedUrl(linkUrl)
+                        ? 'border border-line bg-white text-ink hover:bg-paper'
+                        : 'flex-1 bg-ink text-white hover:bg-deep'
+                    }`}
+                  >
+                    Insert Link
+                  </button>
+                  <button
+                    type="button"
+                    title="Remove link"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      runExec('unlink');
+                    }}
+                    className="shrink-0 cursor-pointer rounded-lg border border-line p-1.5 text-ink/65 hover:bg-paper"
+                  >
+                    <Unlink className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="relative">
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              saveSelection();
+              setVideoError('');
+              setOpenMenu(openMenu === 'video' ? null : 'video');
+            }}
+            className={`${btnBase} gap-1.5 px-2.5 ${openMenu === 'video' ? btnActive : ''}`}
+            title="Embed video URL (plays inline on blog page)"
+            aria-label="Embed video"
+          >
+            <Video className="h-4 w-4" />
+            <span className="hidden text-xs font-semibold sm:inline">Video</span>
+          </button>
+          {openMenu === 'video' && (
+            <div className="absolute left-0 top-full z-30 mt-1.5 w-80 rounded-xl border border-line bg-white p-3.5 shadow-xl">
+              <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                Embed Video URL
+              </p>
+              <p className="mb-2.5 text-[11px] text-ink/50">
+                Paste a YouTube, Vimeo, Loom, or .mp4 URL. Plays inline inside the article page.
+              </p>
+
+              <div className="space-y-2.5">
+                <input
+                  type="url"
+                  value={videoUrl}
+                  onChange={(e) => {
+                    setVideoError('');
+                    setVideoUrl(e.target.value);
                   }}
-                  className="shrink-0 cursor-pointer rounded-lg border border-line p-1.5 text-ink/65 hover:bg-paper"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      insertVideoAtCursor(videoUrl, videoCaption);
+                    }
+                  }}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className="w-full rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
+                />
+
+                {parseVideoEmbedUrl(videoUrl)?.thumbnailUrl && (
+                  <div className="overflow-hidden rounded-lg border border-line bg-ink">
+                    <img
+                      src={parseVideoEmbedUrl(videoUrl)!.thumbnailUrl}
+                      alt="Video thumbnail preview"
+                      className="aspect-video w-full object-cover"
+                    />
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  value={videoCaption}
+                  onChange={(e) => setVideoCaption(e.target.value)}
+                  placeholder="Video caption (optional)"
+                  className="w-full rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => insertVideoAtCursor(videoUrl, videoCaption)}
+                  className="w-full cursor-pointer rounded-lg bg-ink px-3 py-2 text-xs font-bold text-white hover:bg-deep"
                 >
-                  <Unlink className="h-3.5 w-3.5" />
+                  Insert Playable Video
                 </button>
               </div>
+
+              {videoError && (
+                <p className="mt-2 text-[11px] font-semibold text-red-600">{videoError}</p>
+              )}
             </div>
           )}
         </div>

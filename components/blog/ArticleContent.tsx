@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { isHtmlContent, sanitizeBlogHtml } from '@/lib/richText';
+import { parseVideoEmbedUrl } from '@/lib/videoEmbed';
+import { BlogVideoEmbed } from './BlogVideoEmbed';
 
 interface ArticleContentProps {
   content: string;
@@ -33,15 +35,64 @@ function formatInline(raw: string): string {
     );
 }
 
-export function ArticleContent({ content }: ArticleContentProps) {
-  if (isHtmlContent(content)) {
-    const cleanHtml = sanitizeBlogHtml(content);
+function renderSanitizedHtmlWithVideoPlayers(cleanHtml: string): React.ReactNode {
+  const tokenRegex =
+    /(<figure[^>]*data-video-embed="true"[^>]*>[\s\S]*?<\/figure>|<iframe[^>]*>[\s\S]*?<\/iframe>|<video[^>]*>[\s\S]*?<\/video>)/gi;
+
+  const segments = cleanHtml.split(tokenRegex);
+  if (segments.length === 1) {
     return (
       <div
         className="article-body article-rich-html"
         dangerouslySetInnerHTML={{ __html: cleanHtml }}
       />
     );
+  }
+
+  return (
+    <div className="article-body space-y-2">
+      {segments.map((segment, index) => {
+        if (!segment) return null;
+
+        const isVideoSegment =
+          /^<figure[^>]*data-video-embed="true"/i.test(segment) ||
+          /^<iframe\b/i.test(segment) ||
+          /^<video\b/i.test(segment);
+
+        if (isVideoSegment) {
+          const srcMatch = segment.match(/\bsrc="([^"]+)"/i);
+          const capMatch = segment.match(/<figcaption>([\s\S]*?)<\/figcaption>/i);
+          const rawSrc = srcMatch?.[1]?.replace(/&amp;/g, '&') ?? '';
+          const rawCaption = capMatch?.[1]
+            ?.replace(/<[^>]+>/g, '')
+            .replace(/&amp;/g, '&')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .trim();
+
+          if (rawSrc && parseVideoEmbedUrl(rawSrc)) {
+            return <BlogVideoEmbed key={`video-${index}`} url={rawSrc} caption={rawCaption} />;
+          }
+        }
+
+        return (
+          <div
+            key={`html-${index}`}
+            className="article-rich-html"
+            dangerouslySetInnerHTML={{ __html: segment }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export function ArticleContent({ content }: ArticleContentProps) {
+  if (isHtmlContent(content)) {
+    const cleanHtml = sanitizeBlogHtml(content);
+    return renderSanitizedHtmlWithVideoPlayers(cleanHtml);
   }
 
   const lines = content.split('\n');
@@ -141,6 +192,17 @@ export function ArticleContent({ content }: ArticleContentProps) {
       flushList(`ul-${index}`);
       flushQuote(`q-${index}`);
       return;
+    }
+
+    if (/^https?:\/\/[^\s]+$/i.test(trimmed)) {
+      const videoSpec = parseVideoEmbedUrl(trimmed);
+      if (videoSpec) {
+        flushParagraph(`p-vid-${index}`);
+        flushList(`ul-vid-${index}`);
+        flushQuote(`q-vid-${index}`);
+        elements.push(<BlogVideoEmbed key={`vid-${index}`} url={trimmed} />);
+        return;
+      }
     }
 
     if (/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)$/.test(trimmed)) {

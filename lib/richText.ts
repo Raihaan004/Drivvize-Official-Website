@@ -1,3 +1,5 @@
+import { isSafeEmbedIframeSrc, parseVideoEmbedUrl } from './videoEmbed';
+
 function escapeHtmlText(raw: string): string {
   return raw
     .replace(/&/g, '&amp;')
@@ -8,7 +10,7 @@ function escapeHtmlText(raw: string): string {
 }
 
 export function isHtmlContent(value: string): boolean {
-  return /<(p|div|h[1-6]|ul|ol|li|blockquote|pre|code|span|strong|b|em|i|u|a|br|img|figure|table)\b[^>]*>/i.test(
+  return /<(p|div|h[1-6]|ul|ol|li|blockquote|pre|code|span|strong|b|em|i|u|a|br|img|figure|table|iframe|video)\b[^>]*>/i.test(
     value.trim(),
   );
 }
@@ -203,6 +205,8 @@ const ALLOWED_TAGS = new Set([
   'img',
   'figure',
   'figcaption',
+  'iframe',
+  'video',
   'table',
   'thead',
   'tbody',
@@ -219,23 +223,85 @@ function isSafeImageSrc(src: string): boolean {
   return false;
 }
 
+function isSafeDirectVideoSrc(src: string): boolean {
+  const trimmed = src.trim();
+  return /^(https?:\/\/|\/)/i.test(trimmed);
+}
+
+function buildVideoFigureHtml(embedUrl: string, provider: string, caption = ''): string {
+  const safeUrl = escapeHtmlText(embedUrl);
+  const safeProvider = escapeHtmlText(provider);
+  const capHtml = caption.trim()
+    ? `<figcaption>${escapeHtmlText(caption.trim())}</figcaption>`
+    : '';
+
+  if (provider === 'video') {
+    return `<figure data-video-embed="true" data-provider="video"><video src="${safeUrl}" controls="true" playsinline="true" preload="metadata"></video>${capHtml}</figure>`;
+  }
+
+  return `<figure data-video-embed="true" data-provider="${safeProvider}"><iframe src="${safeUrl}" title="Embedded video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen="true" loading="lazy"></iframe>${capHtml}</figure>`;
+}
+
+function upgradeStandaloneVideoUrlBlocks(html: string): string {
+  return html.replace(
+    /<(p|div)[^>]*>\s*(?:<a[^>]*href\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>([\s\S]*?)<\/a>|(https?:\/\/[^\s<]+)|(\/[^\s<]+\.(?:mp4|webm|ogg|mov)(?:\?[^\s<]*)?))\s*<\/\1>/gi,
+    (fullMatch, _tag: string, href1?: string, href2?: string, linkText?: string, bareUrl?: string, relVideo?: string) => {
+      const candidate = (href1 ?? href2 ?? bareUrl ?? relVideo ?? '').trim();
+      if (!candidate) return fullMatch;
+      const parsed = parseVideoEmbedUrl(candidate);
+      if (!parsed) return fullMatch;
+      // Only auto-upgrade links when the link label itself is also a URL (standalone pasted link)
+      if (linkText) {
+        const cleanLabel = linkText.replace(/<[^>]+>/g, '').trim();
+        if (cleanLabel && !/^https?:\/\/|^\/|^youtu\.?be/i.test(cleanLabel)) {
+          return fullMatch;
+        }
+      }
+      return buildVideoFigureHtml(parsed.embedUrl, parsed.provider);
+    },
+  );
+}
+
 /**
  * Sanitizes rich-text HTML authored in the editor so scripts/event handlers are stripped
- * while preserving safe formatting (headings, colors, highlights, alignment, spacing, links).
+ * while preserving safe formatting (headings, colors, highlights, alignment, spacing, links, and safe video embeds).
  */
 export function sanitizeBlogHtml(html: string): string {
-  // Remove dangerous block elements outright
-  const withoutDangerous = html
+  // Remove dangerous block elements outright (note: safe embed iframes are validated below)
+  const withoutDangerous = upgradeStandaloneVideoUrlBlocks(html)
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<(iframe|object|embed|form|input|button|textarea|select|meta|link)[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(iframe|object|embed|form|input|button|meta|link)[^>]*\/?>/gi, '');
+    .replace(/<(object|embed|form|input|button|textarea|select|meta|link)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(object|embed|form|input|button|meta|link)[^>]*\/?>/gi, '');
 
-  return withoutDangerous.replace(
+  const cleaned = withoutDangerous.replace(
     /<(\/?)([a-z0-9]+)([^>]*)>/gi,
     (match, slash: string, rawTag: string, rawAttrs: string) => {
       const tag = rawTag.toLowerCase();
       if (!ALLOWED_TAGS.has(tag)) return '';
+
+      if (tag === 'iframe') {
+        if (slash) return '</iframe>';
+        const srcMatch = rawAttrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+        const rawSrc = (srcMatch?.[1] ?? srcMatch?.[2] ?? '').trim();
+        const parsed = parseVideoEmbedUrl(rawSrc);
+        const resolvedSrc = parsed?.provider !== 'video' && parsed?.embedUrl ? parsed.embedUrl : rawSrc;
+        if (!isSafeEmbedIframeSrc(resolvedSrc)) {
+          return '';
+        }
+        return `<iframe src="${escapeHtmlText(resolvedSrc)}" title="Embedded video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen="true" loading="lazy">`;
+      }
+
+      if (tag === 'video') {
+        if (slash) return '</video>';
+        const srcMatch = rawAttrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+        const rawSrc = (srcMatch?.[1] ?? srcMatch?.[2] ?? '').trim();
+        if (!isSafeDirectVideoSrc(rawSrc)) {
+          return '';
+        }
+        return `<video src="${escapeHtmlText(rawSrc)}" controls="true" playsinline="true" preload="metadata">`;
+      }
+
       if (slash) return `</${tag}>`;
 
       if (tag === 'br' || tag === 'hr') {
@@ -243,6 +309,17 @@ export function sanitizeBlogHtml(html: string): string {
       }
 
       const attrs: string[] = [];
+
+      if (tag === 'figure') {
+        if (/\bdata-video-embed\s*=\s*(?:"true"|'true'|true)/i.test(rawAttrs)) {
+          attrs.push('data-video-embed="true"');
+        }
+        const providerMatch = rawAttrs.match(/\bdata-provider\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+        const provider = (providerMatch?.[1] ?? providerMatch?.[2] ?? '').trim();
+        if (provider && /^(youtube|vimeo|loom|video)$/i.test(provider)) {
+          attrs.push(`data-provider="${escapeHtmlText(provider.toLowerCase())}"`);
+        }
+      }
 
       const styleMatch = rawAttrs.match(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
       const rawStyle = styleMatch?.[1] ?? styleMatch?.[2] ?? '';
@@ -303,6 +380,11 @@ export function sanitizeBlogHtml(html: string): string {
 
       return attrs.length > 0 ? `<${tag} ${attrs.join(' ')}>` : `<${tag}>`;
     },
+  );
+
+  // Strip any empty iframe/video tags left behind if src failed validation
+  return cleaned.replace(/<iframe[^>]*>\s*<\/iframe>/gi, (m) =>
+    /\bsrc=/i.test(m) ? m : '',
   );
 }
 

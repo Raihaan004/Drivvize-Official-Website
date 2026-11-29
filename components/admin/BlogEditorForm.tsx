@@ -215,7 +215,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
 
   const saveArticle = async (publishTarget: boolean) => {
     const plainContent = content.replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ').trim();
-    const hasRichMedia = /<(img|table)\b/i.test(content);
+    const hasRichMedia = /<(img|table|iframe|video)\b|data-video-embed/i.test(content);
 
     if (!title.trim()) {
       setError('Article Title is required.');
@@ -663,7 +663,8 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
 
             {editorTab === 'preview' && (
               <div className="min-w-0 overflow-x-auto rounded-xl border border-slate-200 bg-white p-6">
-                {content.replace(/<[^>]+>/g, '').trim() ? (
+                {content.replace(/<[^>]+>/g, '').trim() ||
+                /<(img|table|iframe|video)\b|data-video-embed/i.test(content) ? (
                   <ArticleContent content={content} />
                 ) : (
                   <p className="py-12 text-center text-sm text-ink/45">

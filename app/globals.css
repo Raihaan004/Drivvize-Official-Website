@@ -658,3 +658,24 @@
 .article-rich-html tbody tr:nth-child(even) td {
   background: rgba(245, 246, 248, 0.5);
 }
+.article-rich-html figure[data-video-embed='true'] {
+  margin: 1.5rem 0;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 1px solid #d5dbe3;
+  background: #0a1018;
+}
+.article-rich-html figure[data-video-embed='true'] iframe,
+.article-rich-html figure[data-video-embed='true'] video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+.article-rich-html figure[data-video-embed='true'] figcaption {
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  background: #f5f6f8;
+  color: rgba(10, 16, 24, 0.7);
+  border-top: 1px solid #e3e6eb;
+}
