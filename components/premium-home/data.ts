@@ -80,16 +80,23 @@ export const HERO_SLIDES = [
   { src: '/images/home_img/hero_img3.jpg', pos: '50% 50%' },
 ]
 
-export const BAND = [IMG.porsche, IMG.plug, IMG.clusterBw, IMG.garage, IMG.speedo, IMG.cityEv]
+export const BAND = [
+  '/images/home_img/home_sec3a.jpg',
+  '/images/home_img/home_sec3b.jpg',
+  '/images/home_img/home_sec3c.jpg',
+  '/images/home_img/home_sec3d.jpg',
+  '/images/home_img/home_sec3e.jpg',
+  '/images/home_img/home_sec3f.jpg',
+]
 
 export const PARTNER = [
-  { text: 'build Automotive products safe and secure from scratch following ISO 26262 and ISO 21434 standards', image: IMG.wheel },
-  { text: 'navigate the new evolving regulations for ADAS', image: IMG.aerialRoad },
-  { text: 'make your products cyber resilient as per EU-CRA standards', image: IMG.charging },
-  { text: 'build certification-ready processes for functional safety and cybersecurity', image: IMG.laptop },
-  { text: 'adapt pre-built Automotive products to become safe and secure', image: IMG.neon },
-  { text: 'scale pre-defined Systems and vehicle architectures for future capabilities', image: IMG.whiteCar },
-  { text: 'build certification-ready Automotive SW and tools', image: IMG.office },
+  { text: 'build Automotive products safe and secure from scratch following ISO 26262 and ISO 21434 standards', image: '/images/home_img/home_sec4a.jpg' },
+  { text: 'navigate the new evolving regulations for ADAS', image: '/images/home_img/home_sec4b.jpg' },
+  { text: 'make your products cyber resilient as per EU-CRA standards', image: '/images/home_img/home_sec4c.jpg' },
+  { text: 'build certification-ready processes for functional safety and cybersecurity', image: '/images/home_img/home_sec4d.jpg' },
+  { text: 'adapt pre-built Automotive products to become safe and secure', image: '/images/home_img/home_sec4e.jpg' },
+  { text: 'scale pre-defined Systems and vehicle architectures for future capabilities', image: '/images/home_img/home_sec4f.jpg' },
+  { text: 'build certification-ready Automotive SW and tools', image: '/images/home_img/home_sec4g.jpg' },
 ]
 
 export const STATS = [
@@ -102,30 +109,30 @@ export const STATS = [
 ]
 
 export const INDUSTRIES = [
-  { name: 'Automotive', image: IMG.whiteCar },
-  { name: 'Agriculture', image: IMG.tractor },
-  { name: 'Marine', image: IMG.boat },
+  { name: 'Automotive', image: '/images/home_img/home_sec5a.jpg' },
+  { name: 'Agriculture', image: '/images/home_img/home_sec5b.jpg' },
+  { name: 'Marine', image: '/images/home_img/home_sec5c.jpg' },
 ]
 
 export const GROUPS = [
   {
     name: 'Chassis & motion',
-    image: IMG.aerialRoad,
+    image: '/images/home_img/home_sec6a.jpg',
     systems: ['Steer-by-wire', 'Brake-by-wire', 'Anti-lock braking System', 'Electronic Parking Brakes', 'Tyres'],
   },
   {
     name: 'Powertrain & energy',
-    image: IMG.charger,
+    image: '/images/home_img/home_sec6b.jpg',
     systems: ['Motor Control Units', 'Inverters', 'Battery Management Systems', 'Fuel-cell compressors'],
   },
   {
     name: 'ADAS & perception',
-    image: IMG.headlight,
+    image: '/images/home_img/home_sec6c.jpg',
     systems: ['Front Camera', 'Radars', 'ADAS Controllers'],
   },
   {
     name: 'Cockpit & cabin',
-    image: IMG.cluster,
+    image: '/images/home_img/home_sec6d.jpg',
     systems: ['Instrument Clusters', 'Cockpit domain controllers', 'Seats'],
   },
 ]
@@ -137,7 +144,7 @@ export const RECOGNITION = [
   { kind: 'Speaker', title: 'CII Conference', note: '2024' },
   { kind: 'Speaker', title: 'Embedded Safety and Security Conference', note: '2024' },
   { kind: 'Speaker', title: 'SDV Conference, IIT Chennai', note: '2025' },
-  { kind: 'Speaker', title: 'Ansys Conference', note: '2025', soon: true },
+  { kind: 'Speaker', title: 'Ansys Conference', note: '2025' },
 ]
 
 export const FOUNDERS = [

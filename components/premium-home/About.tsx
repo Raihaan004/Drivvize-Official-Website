@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { IMG } from './data';
 import { Photo, Reveal } from './hooks';
 
 export default function About() {
@@ -28,13 +27,13 @@ export default function About() {
 
         <div className="relative grid grid-cols-12 gap-3 sm:gap-4 lg:col-span-6">
           <Photo
-            src={IMG.neon}
-            alt="Car headlight glowing blue at night"
+            src="/images/home_img/home_sec2a.jpg"
+            alt="Automotive safety and cybersecurity engineering"
             className="col-span-7 aspect-[3/4] rounded-xl sm:rounded-none"
             speed={0.05}
           />
           <Photo
-            src={IMG.engineer}
+            src="/images/home_img/home_sec2b.jpg"
             alt="Engineer working at a laptop"
             className="col-span-5 mt-8 sm:mt-16 lg:mt-24 aspect-[3/4] rounded-xl sm:rounded-none"
             speed={0.09}

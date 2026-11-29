@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { IMG, RECOGNITION } from './data';
+import { RECOGNITION } from './data';
 import { CountUp, Photo, Reveal } from './hooks';
 
 export default function Recognition() {
@@ -18,7 +18,7 @@ export default function Recognition() {
         <div className="grid gap-16 lg:grid-cols-12">
           <div className="relative lg:col-span-5">
             <Photo
-              src={IMG.stage}
+              src="/images/home_img/home_sec7.jpg"
               alt="Speaker addressing a large conference audience"
               className="aspect-[4/5]"
               speed={0.06}
@@ -55,11 +55,6 @@ export default function Recognition() {
                       {r.title}
                     </span>
                     <span className="flex items-center gap-3 text-xs font-semibold text-ink/50">
-                      {r.soon && (
-                        <span className="rounded-full bg-signal px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink">
-                          Announcing soon
-                        </span>
-                      )}
                       {r.note}
                     </span>
                   </>
