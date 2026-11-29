@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, ExternalLink } from 'lucide-react';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 
 interface PageItem {
   name: string;
@@ -136,29 +137,21 @@ const PAGES: PageItem[] = [
 export default function AdminPagesOverview() {
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand">
-            Site Map
-          </span>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Website Pages &amp; Route Architecture
-          </h1>
-          <p className="mt-1 text-xs text-ink/60 sm:text-sm">
-            Monitor, preview, and review public-facing routes across the Drivvize platform.
-          </p>
-        </div>
-
-        <Link
-          href="/"
-          target="_blank"
-          className="inline-flex w-fit items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-deep"
-        >
-          <span>Open Live Website</span>
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
-      </div>
+      <AdminPageHeader
+        eyebrow="Site Map"
+        title="Website Pages & Route Architecture"
+        description="Monitor, preview, and review public-facing routes across the Drivvize platform."
+        actions={
+          <Link
+            href="/"
+            target="_blank"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-ink px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-deep"
+          >
+            <span>Open Live Website</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+        }
+      />
 
       {/* Pages Grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

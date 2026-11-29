@@ -4,6 +4,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+  Layers,
+  Tag,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
+import {
   BLOG_CATEGORIES,
   BLOG_THUMBNAIL_PRESETS,
   estimateReadTime,
@@ -309,62 +321,52 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div>
+    <div className="space-y-5">
+      {/* Studio Command Bar */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/85 bg-white px-5 py-4 shadow-[0_1px_2px_rgba(10,16,24,0.03)] sm:px-6 lg:flex-row lg:items-center">
+        <div className="min-w-0">
           <Link
             href="/admin/blogs"
             className="mb-1 inline-flex items-center gap-1.5 text-xs font-bold text-ink/50 transition-colors hover:text-ink"
           >
-            <span>&larr; Back to all articles</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Blog Posts</span>
           </Link>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-extrabold tracking-tight text-ink">
-              {mode === 'create' ? 'Write New Blog Post' : 'Edit Article'}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
+              {mode === 'create' ? 'Write New Blog' : 'Edit Blog Article'}
             </h1>
-            {mode === 'edit' && (
-              <>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
-                    isPublished
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-amber-200 bg-amber-50 text-amber-700'
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isPublished ? 'bg-emerald-500' : 'bg-amber-500'
-                    }`}
-                  />
-                  {isPublished ? 'Published' : 'Draft'}
-                </span>
-                {typeof initialData?.views === 'number' && (
-                  <span className="text-xs font-medium text-ink/50">
-                    &bull; {initialData.views} views
-                  </span>
-                )}
-              </>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-xs font-bold ${
+                isPublished
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-700'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isPublished ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              {isPublished ? 'Published' : 'Draft'}
+            </span>
+            {mode === 'edit' && typeof initialData?.views === 'number' && (
+              <span className="rounded-lg bg-slate-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-ink/60">
+                {initialData.views} views
+              </span>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
           {mode === 'edit' && slug && isPublished && (
             <Link
               href={`/blog/${slug}`}
               target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-xs font-bold text-ink/75 shadow-xs transition-colors hover:bg-paper hover:text-ink"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-ink/75 transition-colors hover:bg-slate-50 hover:text-ink"
             >
               <span>View Live</span>
-              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                />
-              </svg>
+              <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           )}
 
@@ -373,9 +375,10 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
               type="button"
               onClick={handleDelete}
               disabled={isDeleting}
-              className="cursor-pointer rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
             >
-              {isDeleting ? 'Deleting...' : 'Delete'}
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{isDeleting ? 'Deleting...' : 'Delete'}</span>
             </button>
           )}
 
@@ -383,7 +386,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
             type="button"
             onClick={() => void saveArticle(false)}
             disabled={isSaving}
-            className="cursor-pointer rounded-full border border-line bg-white px-5 py-2.5 text-xs font-bold text-ink shadow-xs transition-colors hover:bg-paper disabled:opacity-50"
+            className="cursor-pointer whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-ink transition-colors hover:bg-slate-50 disabled:opacity-50"
           >
             {isSaving ? 'Saving...' : 'Save Draft'}
           </button>
@@ -392,7 +395,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
             type="button"
             onClick={() => void saveArticle(true)}
             disabled={isSaving}
-            className="cursor-pointer rounded-full bg-signal px-6 py-2.5 text-xs font-bold text-ink shadow-xs transition-colors hover:bg-yellow-400 disabled:opacity-50"
+            className="cursor-pointer whitespace-nowrap rounded-xl bg-signal px-5 py-2 text-xs font-bold text-ink shadow-xs transition-colors hover:bg-yellow-400 disabled:opacity-50"
           >
             {isSaving
               ? 'Saving...'
@@ -404,7 +407,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
       </div>
 
       {error && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-500/25 bg-rose-50 p-4 text-xs font-medium text-rose-700">
+        <div className="flex items-center justify-between rounded-xl border border-rose-500/25 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="ml-4 font-bold">
             &times;
@@ -413,7 +416,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
       )}
 
       {saveSuccess && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">
+        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
           <span>{saveSuccess}</span>
           <Link href={`/blog/${slug}`} target="_blank" className="underline">
             Open Live Article &rarr;
@@ -421,239 +424,358 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Title & Slug */}
-        <div className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-xs">
-          <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink/70">
-              Blog Title *
-            </label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => handleTitleChange(e.target.value)}
-              placeholder="e.g., Demystifying ASIL Decomposition in Modern EV Architectures"
-              className="w-full rounded-xl border border-line bg-paper px-4 py-3 text-sm font-semibold text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink/70">
-              URL Slug *
-            </label>
-            <div className="flex items-center rounded-xl border border-line bg-paper px-3 py-2 text-xs focus-within:border-brand focus-within:bg-white">
-              <span className="font-mono text-ink/40">/blog/</span>
+      {/* Two-Column Editorial Studio */}
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {/* LEFT COLUMN: Writing Canvas (8 cols) */}
+        <div className="space-y-5 xl:col-span-8">
+          {/* Headline, Slug & Excerpt */}
+          <div className="space-y-4 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)] sm:p-6">
+            <div>
+              <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                Article Headline *
+              </label>
               <input
                 type="text"
                 required
-                value={slug}
-                onChange={(e) => {
-                  setSlugManuallyEdited(true);
-                  setSlug(e.target.value);
-                }}
-                placeholder="demystifying-asil-decomposition"
-                className="w-full bg-transparent pl-1 font-mono text-xs text-ink focus:outline-none"
+                value={title}
+                onChange={(e) => handleTitleChange(e.target.value)}
+                placeholder="e.g., Demystifying ASIL Decomposition in Modern EV Architectures"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-base font-bold text-ink placeholder-ink/35 focus:border-brand focus:bg-white focus:outline-none"
               />
             </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                  URL Permalink Slug *
+                </label>
+                <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs focus-within:border-brand focus-within:bg-white">
+                  <span className="font-mono text-ink/40">/blog/</span>
+                  <input
+                    type="text"
+                    required
+                    value={slug}
+                    onChange={(e) => {
+                      setSlugManuallyEdited(true);
+                      setSlug(e.target.value);
+                    }}
+                    placeholder="demystifying-asil-decomposition"
+                    className="w-full bg-transparent pl-1 font-mono text-xs text-ink focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                    Short Excerpt
+                  </label>
+                  <span className="font-mono text-[10px] text-ink/40">
+                    {excerpt.length} chars
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={excerpt}
+                  onChange={(e) => setExcerpt(e.target.value)}
+                  placeholder="1-2 sentence overview for blog cards..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Rich Text Canvas & Previews */}
+          <div className="rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)] sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink">
+                  Article Body Content *
+                </label>
+                <p className="text-[11px] text-ink/50">
+                  Supports headings, tables, code blocks, callouts, and inline images.
+                </p>
+              </div>
+              <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+                {(['write', 'preview', 'card'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setEditorTab(tab)}
+                    className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                      editorTab === tab
+                        ? 'bg-white text-ink shadow-xs'
+                        : 'text-ink/60 hover:text-ink'
+                    }`}
+                  >
+                    {tab === 'write' ? 'Write' : tab === 'preview' ? 'Article Preview' : 'Card Preview'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {editorTab === 'write' && (
+              <RichTextEditor value={content} onChange={handleContentChange} />
+            )}
+
+            {editorTab === 'preview' && (
+              <div className="rounded-xl border border-slate-200 bg-white p-6">
+                {content.replace(/<[^>]+>/g, '').trim() ? (
+                  <ArticleContent content={content} />
+                ) : (
+                  <p className="py-12 text-center text-sm text-ink/45">
+                    Start writing in the Write tab to preview your formatted article.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {editorTab === 'card' && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-6">
+                <div className="mx-auto max-w-md rounded-xl bg-white p-5 shadow-sm">
+                  <PostCard post={previewCard} previewOnly />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Category (Select or Custom), Author, Published Date, Reading Time */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-xs">
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink/70">
-              Blog Category / Type
-            </label>
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full cursor-pointer rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
-            >
-              {BLOG_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-              <option value={CUSTOM_CATEGORY_VALUE}>+ Custom Category...</option>
-            </select>
-            {selectedCategory === CUSTOM_CATEGORY_VALUE && (
-              <input
-                type="text"
-                value={customCategory}
-                onChange={(e) => setCustomCategory(e.target.value)}
-                placeholder="Enter custom category"
-                className="mt-2 w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
-              />
-            )}
+        {/* RIGHT COLUMN: Publishing Inspector Sidebar (4 cols) */}
+        <aside className="space-y-5 xl:col-span-4">
+          {/* Publishing Status & Schedule */}
+          <div className="space-y-4 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+              <Layers className="h-4 w-4 text-brand" />
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-ink">
+                Publishing Settings
+              </h2>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-3">
+              <div>
+                <p className="text-xs font-bold text-ink">Visibility on /blog</p>
+                <p className="text-[11px] text-ink/55">
+                  {isPublished ? 'Visible publicly' : 'Hidden draft'}
+                </p>
+              </div>
+              <label className="relative inline-flex cursor-pointer items-center">
+                <input
+                  type="checkbox"
+                  checked={isPublished}
+                  onChange={(e) => setIsPublished(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <div className="peer h-6 w-11 rounded-full border border-slate-300 bg-slate-200 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-slate-200 after:bg-white after:transition-all after:content-[''] peer-checked:bg-signal peer-checked:after:translate-x-full peer-checked:after:border-white" />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                  <Calendar className="h-3 w-3" />
+                  <span>Publish Date</span>
+                </label>
+                <input
+                  type="date"
+                  value={publishedDate}
+                  onChange={(e) => setPublishedDate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-xs font-semibold text-ink focus:border-brand focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                    <Clock className="h-3 w-3" />
+                    <span>Read Time</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReadTimeManuallyEdited(false);
+                      setReadTime(autoEstimatedReadTime);
+                    }}
+                    className="cursor-pointer text-[10px] font-bold text-brand hover:underline"
+                  >
+                    Auto
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={readTime}
+                  onChange={(e) => {
+                    setReadTimeManuallyEdited(true);
+                    setReadTime(e.target.value);
+                  }}
+                  placeholder="5 min read"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-xs font-semibold text-ink focus:border-brand focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-xs">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-ink/70">
-                Writer / Author
-              </label>
-              <Link
-                href="/admin/blogs/writers"
-                className="text-[11px] font-semibold text-brand hover:underline"
-              >
-                Manage Writers &rarr;
-              </Link>
+          {/* Category & Author */}
+          <div className="space-y-4 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+              <Tag className="h-4 w-4 text-brand" />
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-ink">
+                Category &amp; Writer
+              </h2>
             </div>
-            {writersLoaded && writers.length === 0 ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                <p className="font-semibold">No writers found.</p>
+
+            <div>
+              <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                Engineering Category
+              </label>
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs font-semibold text-ink focus:border-brand focus:bg-white focus:outline-none"
+              >
+                {BLOG_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+                <option value={CUSTOM_CATEGORY_VALUE}>+ Custom Category...</option>
+              </select>
+              {selectedCategory === CUSTOM_CATEGORY_VALUE && (
+                <input
+                  type="text"
+                  value={customCategory}
+                  onChange={(e) => setCustomCategory(e.target.value)}
+                  placeholder="Enter custom category"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
+                />
+              )}
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                  <UserCheck className="h-3 w-3" />
+                  <span>Author</span>
+                </label>
                 <Link
                   href="/admin/blogs/writers"
-                  className="mt-1 inline-block font-bold text-deep underline"
+                  className="text-[11px] font-bold text-deep hover:underline"
                 >
-                  Create a writer on the Writers page &rarr;
+                  Manage Writers &rarr;
                 </Link>
               </div>
-            ) : (
-              <>
-                <select
-                  value={matchedWriter ? matchedWriter.name : author}
-                  onChange={(e) => setAuthor(e.target.value)}
-                  disabled={!writersLoaded && writers.length === 0}
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold text-ink focus:border-brand focus:outline-none disabled:opacity-60"
+              {writersLoaded && writers.length === 0 ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                  <p className="font-semibold">No writers configured yet.</p>
+                  <Link
+                    href="/admin/blogs/writers"
+                    className="mt-1 inline-block font-bold text-deep underline"
+                  >
+                    Create a writer &rarr;
+                  </Link>
+                </div>
+              ) : (
+                <>
+                  <select
+                    value={matchedWriter ? matchedWriter.name : author}
+                    onChange={(e) => setAuthor(e.target.value)}
+                    disabled={!writersLoaded && writers.length === 0}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs font-semibold text-ink focus:border-brand focus:bg-white focus:outline-none disabled:opacity-60"
+                  >
+                    {!writersLoaded && (
+                      <option value={author}>{author || 'Loading writers...'}</option>
+                    )}
+                    {writersLoaded && author && !matchedWriter && (
+                      <option value={author}>{author} (Existing)</option>
+                    )}
+                    {writers.map((writer) => (
+                      <option key={writer.id} value={writer.name}>
+                        {writer.name}
+                        {writer.title ? ` — ${writer.title}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {writers.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {writers.slice(0, 6).map((writer) => {
+                        const selected =
+                          writer.name.trim().toLowerCase() === author.trim().toLowerCase();
+                        return (
+                          <button
+                            key={writer.id}
+                            type="button"
+                            onClick={() => setAuthor(writer.name)}
+                            className={`cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-semibold transition-colors ${
+                              selected
+                                ? 'bg-deep text-white'
+                                : 'bg-slate-100 text-ink/70 hover:bg-slate-200 hover:text-ink'
+                            }`}
+                          >
+                            {writer.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Cover Image Card */}
+          <div className="space-y-3 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="h-4 w-4 text-brand" />
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-ink">
+                  Cover Thumbnail
+                </h2>
+              </div>
+              {coverImage && (
+                <button
+                  type="button"
+                  onClick={() => setCoverImage('')}
+                  className="cursor-pointer rounded-lg bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100"
                 >
-                  {!writersLoaded && (
-                    <option value={author}>{author || 'Loading writers...'}</option>
-                  )}
-                  {writersLoaded && author && !matchedWriter && (
-                    <option value={author}>{author} (Existing)</option>
-                  )}
-                  {writers.map((writer) => (
-                    <option key={writer.id} value={writer.name}>
-                      {writer.name}
-                      {writer.title ? ` — ${writer.title}` : ''}
-                    </option>
-                  ))}
-                </select>
-                {writers.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {writers.slice(0, 6).map((writer) => {
-                      const selected =
-                        writer.name.trim().toLowerCase() === author.trim().toLowerCase();
-                      return (
-                        <button
-                          key={writer.id}
-                          type="button"
-                          onClick={() => setAuthor(writer.name)}
-                          className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition-colors ${
-                            selected
-                              ? 'bg-brand text-white'
-                              : 'bg-paper text-ink/65 hover:bg-line hover:text-ink'
-                          }`}
-                        >
-                          {writer.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
+                  Clear
+                </button>
+              )}
+            </div>
+
+            {coverImage && (
+              <div className="aspect-[16/9] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                <img src={coverImage} alt="Thumbnail preview" className="h-full w-full object-cover" />
+              </div>
             )}
-            <p className="mt-2 text-[11px] text-ink/45">
-              Need a new author?{' '}
-              <Link href="/admin/blogs/writers" className="font-semibold text-deep hover:underline">
-                Add writer in Writers page
-              </Link>
-              .
-            </p>
-          </div>
 
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-xs">
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink/70">
-              Published Date
-            </label>
-            <input
-              type="date"
-              value={publishedDate}
-              onChange={(e) => setPublishedDate(e.target.value)}
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
-            />
-            <p className="mt-2 text-[11px] text-ink/45">
-              Shown on every public card when published.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-xs">
-            <div className="mb-1.5 flex items-center justify-between">
-              <label className="block text-xs font-bold uppercase tracking-wider text-ink/70">
-                Reading Time
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-bold text-ink transition-colors hover:bg-slate-100">
+                {isUploadingImage ? 'Optimizing...' : 'Upload Image'}
+                <input
+                  type="file"
+                  accept="image/*,.avif"
+                  onChange={handleImageFileChange}
+                  className="sr-only"
+                />
               </label>
               <button
                 type="button"
-                onClick={() => {
-                  setReadTimeManuallyEdited(false);
-                  setReadTime(autoEstimatedReadTime);
-                }}
-                className="cursor-pointer text-[10px] font-bold uppercase tracking-wider text-brand hover:underline"
+                onClick={() => setShowPresetPicker((prev) => !prev)}
+                className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-bold text-ink transition-colors hover:bg-slate-100"
               >
-                Auto ({autoEstimatedReadTime})
+                {showPresetPicker ? 'Hide Presets' : 'Choose Preset'}
               </button>
-            </div>
-            <input
-              type="text"
-              value={readTime}
-              onChange={(e) => {
-                setReadTimeManuallyEdited(true);
-                setReadTime(e.target.value);
-              }}
-              placeholder="e.g. 5 min read"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold text-ink focus:border-brand focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Thumbnail / Cover Image & Short Excerpt */}
-        <div className="space-y-5 rounded-2xl border border-line bg-white p-6 shadow-xs">
-          <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-ink/70">
-                Blog Thumbnail / Cover Image
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="cursor-pointer rounded-full border border-line bg-paper px-3 py-1.5 text-[11px] font-bold text-ink transition-colors hover:bg-line">
-                  {isUploadingImage ? 'Optimizing...' : 'Upload Image'}
-                  <input
-                    type="file"
-                    accept="image/*,.avif"
-                    onChange={handleImageFileChange}
-                    className="sr-only"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowPresetPicker((prev) => !prev)}
-                  className="cursor-pointer rounded-full border border-line bg-paper px-3 py-1.5 text-[11px] font-bold text-ink transition-colors hover:bg-line"
-                >
-                  {showPresetPicker ? 'Hide Presets' : 'Select Preset Image'}
-                </button>
-                {coverImage && (
-                  <button
-                    type="button"
-                    onClick={() => setCoverImage('')}
-                    className="cursor-pointer rounded-full bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
             </div>
 
             <input
               type="text"
               value={coverImage}
               onChange={(e) => setCoverImage(e.target.value)}
-              placeholder="Paste image URL (https://... or /images/...) or upload / choose a preset above"
-              className="w-full rounded-xl border border-line bg-paper px-4 py-2.5 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
+              placeholder="Or paste image URL (https://... or /images/...)"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
             />
 
             {showPresetPicker && (
-              <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-line bg-paper p-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                 {BLOG_THUMBNAIL_PRESETS.map((preset) => (
                   <button
                     key={preset.url}
@@ -665,7 +787,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
                     className={`group cursor-pointer overflow-hidden rounded-lg border text-left transition-all ${
                       coverImage === preset.url
                         ? 'border-ink ring-2 ring-signal'
-                        : 'border-line hover:border-ink/40'
+                        : 'border-slate-200 hover:border-ink/40'
                     }`}
                   >
                     <div className="aspect-[16/9] overflow-hidden bg-deep">
@@ -675,59 +797,24 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
                         className="h-full w-full object-cover transition-transform group-hover:scale-105"
                       />
                     </div>
-                    <p className="truncate bg-white px-2 py-1.5 text-[11px] font-semibold text-ink">
+                    <p className="truncate bg-white px-2 py-1 text-[10px] font-semibold text-ink">
                       {preset.label}
                     </p>
                   </button>
                 ))}
               </div>
             )}
+          </div>
 
-            {coverImage && (
-              <div className="mt-3 aspect-[16/7] w-full max-w-md overflow-hidden rounded-xl border border-line bg-paper">
-                <img src={coverImage} alt="Thumbnail preview" className="h-full w-full object-cover" />
+          {/* Optional PDF Attachment Card */}
+          <div className="space-y-3 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-brand" />
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-ink">
+                  Document Attachment
+                </h2>
               </div>
-            )}
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label className="block text-xs font-bold uppercase tracking-wider text-ink/70">
-                Short Description / Excerpt
-              </label>
-              <span className="font-mono text-[11px] text-ink/40">{excerpt.length} chars</span>
-            </div>
-            <textarea
-              rows={2}
-              value={excerpt}
-              onChange={(e) => setExcerpt(e.target.value)}
-              placeholder="Brief 1-2 sentence overview shown on blog cards and search snippets..."
-              className="w-full rounded-xl border border-line bg-paper p-3 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Optional Document / PDF Attachment */}
-        <div className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-ink/70">
-                Attached PDF / Document (Optional)
-              </label>
-              <p className="mt-0.5 text-[11px] text-ink/50">
-                If attached, a downloadable document card will appear inside the published blog post.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="cursor-pointer rounded-full border border-line bg-paper px-3.5 py-1.5 text-[11px] font-bold text-ink transition-colors hover:bg-line">
-                {isUploadingDoc ? 'Reading...' : 'Upload PDF / Doc'}
-                <input
-                  type="file"
-                  accept=".pdf,application/pdf,.doc,.docx,.ppt,.pptx"
-                  onChange={handleDocumentFileChange}
-                  className="sr-only"
-                />
-              </label>
               {(documentUrl || documentName) && (
                 <button
                   type="button"
@@ -736,141 +823,56 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
                     setDocumentName('');
                     setDocumentSize('');
                   }}
-                  className="cursor-pointer rounded-full bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                  className="cursor-pointer rounded-lg bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100"
                 >
                   Remove
                 </button>
               )}
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <input
-              type="text"
-              value={documentName}
-              onChange={(e) => setDocumentName(e.target.value)}
-              placeholder="Document name (e.g. Drivvize_AI_Perspectives.pdf)"
-              className="rounded-xl border border-line bg-paper px-3.5 py-2.5 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
-            />
-            <input
-              type="text"
-              value={documentSize}
-              onChange={(e) => setDocumentSize(e.target.value)}
-              placeholder="File size (e.g. 2.16 MB)"
-              className="rounded-xl border border-line bg-paper px-3.5 py-2.5 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
-            />
-            <input
-              type="text"
-              value={documentUrl.startsWith('data:') ? '(Uploaded PDF attached)' : documentUrl}
-              onChange={(e) => setDocumentUrl(e.target.value)}
-              readOnly={documentUrl.startsWith('data:')}
-              placeholder="Or paste document URL (https://...)"
-              className="rounded-xl border border-line bg-paper px-3.5 py-2.5 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
-            />
-          </div>
-        </div>
+            <p className="text-[11px] leading-relaxed text-ink/55">
+              Optional downloadable PDF or deck rendered inside the article page.
+            </p>
 
-        {/* Article Body Writer + Live Preview + Card Preview */}
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-xs">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <label className="block text-xs font-bold uppercase tracking-wider text-ink/70">
-              Article Body Content *
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px] font-bold text-ink transition-colors hover:bg-slate-100">
+              {isUploadingDoc ? 'Reading...' : 'Upload PDF / Document'}
+              <input
+                type="file"
+                accept=".pdf,application/pdf,.doc,.docx,.ppt,.pptx"
+                onChange={handleDocumentFileChange}
+                className="sr-only"
+              />
             </label>
-            <div className="flex items-center gap-1 rounded-full bg-paper p-1">
-              {(['write', 'preview', 'card'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setEditorTab(tab)}
-                  className={`cursor-pointer rounded-full px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider transition-colors ${
-                    editorTab === tab
-                      ? 'bg-ink text-white'
-                      : 'text-ink/60 hover:text-ink'
-                  }`}
-                >
-                  {tab === 'write' ? 'Write' : tab === 'preview' ? 'Article Preview' : 'Card Preview'}
-                </button>
-              ))}
-            </div>
-          </div>
 
-          {editorTab === 'write' && (
-            <RichTextEditor value={content} onChange={handleContentChange} />
-          )}
-
-          {editorTab === 'preview' && (
-            <div className="rounded-xl border border-line bg-white p-6">
-              {content.replace(/<[^>]+>/g, '').trim() ? (
-                <ArticleContent content={content} />
-              ) : (
-                <p className="py-10 text-center text-sm text-ink/45">
-                  Start writing in the Write tab to preview your formatted article.
-                </p>
-              )}
-            </div>
-          )}
-
-          {editorTab === 'card' && (
-            <div className="rounded-xl border border-line bg-paper p-6">
-              <div className="mx-auto max-w-md bg-white p-5 shadow-sm">
-                <PostCard post={previewCard} previewOnly />
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={documentName}
+                onChange={(e) => setDocumentName(e.target.value)}
+                placeholder="File label (e.g. Drivvize_AI_Guide.pdf)"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={documentSize}
+                  onChange={(e) => setDocumentSize(e.target.value)}
+                  placeholder="Size (2.1 MB)"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={documentUrl.startsWith('data:') ? '(Uploaded PDF)' : documentUrl}
+                  onChange={(e) => setDocumentUrl(e.target.value)}
+                  readOnly={documentUrl.startsWith('data:')}
+                  placeholder="Or paste URL"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
+                />
               </div>
             </div>
-          )}
-        </div>
-
-        {/* Publish Setting Toggle */}
-        <div className="flex items-center justify-between rounded-2xl border border-line bg-white p-6 shadow-xs">
-          <div>
-            <p className="text-sm font-bold text-ink">Publish Status</p>
-            <p className="mt-0.5 text-xs text-ink/55">
-              {isPublished
-                ? 'Visible immediately on /blog and /learn'
-                : 'Saved as draft — only visible inside Admin'}
-            </p>
           </div>
-          <label className="relative inline-flex cursor-pointer items-center">
-            <input
-              type="checkbox"
-              checked={isPublished}
-              onChange={(e) => setIsPublished(e.target.checked)}
-              className="peer sr-only"
-            />
-            <div className="peer h-6 w-11 rounded-full border border-line bg-paper after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-line after:bg-white after:transition-all after:content-[''] peer-checked:bg-signal peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none" />
-          </label>
-        </div>
-
-        {/* Bottom Actions */}
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-          <Link
-            href="/admin/blogs"
-            className="rounded-full border border-line px-5 py-2.5 text-xs font-bold text-ink hover:bg-paper"
-          >
-            Cancel
-          </Link>
-          <button
-            type="button"
-            onClick={() => void saveArticle(false)}
-            disabled={isSaving}
-            className="cursor-pointer rounded-full border border-line bg-white px-6 py-3 text-xs font-bold text-ink shadow-xs transition-colors hover:bg-paper disabled:opacity-50"
-          >
-            {isSaving ? 'Saving...' : 'Save Draft'}
-          </button>
-          <button
-            type="button"
-            onClick={() => void saveArticle(true)}
-            disabled={isSaving}
-            className="cursor-pointer rounded-full bg-signal px-7 py-3 text-xs font-bold text-ink shadow-xs hover:bg-yellow-400 disabled:opacity-50"
-          >
-            {isSaving
-              ? 'Saving...'
-              : mode === 'edit' && isPublished
-              ? 'Update Published'
-              : 'Publish Article'}
-          </button>
-        </div>
+        </aside>
       </form>
     </div>
   );
 }
-
