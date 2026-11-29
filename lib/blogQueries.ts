@@ -32,6 +32,7 @@ export async function getPublishedBlogRows(limit?: number): Promise<DbBlogRow[]>
         slug: blogs.slug,
         excerpt: blogs.excerpt,
         category: blogs.category,
+        tags: blogs.tags,
         author: blogs.author,
         readTime: blogs.readTime,
         coverImage: blogs.coverImage,

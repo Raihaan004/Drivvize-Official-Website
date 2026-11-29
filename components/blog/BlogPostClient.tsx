@@ -21,6 +21,7 @@ export interface BlogArticleData {
   slug: string;
   title: string;
   category: string;
+  tags?: string[];
   excerpt: string;
   image: string;
   author: string;
@@ -126,6 +127,22 @@ export function BlogPostClient({
                   <> &middot; {formatBlogDate(post.publishedAt)}</>
                 ) : null}
               </p>
+              {post.tags && post.tags.length > 0 && (
+                <div
+                  className="fade-up mt-6 flex flex-wrap items-center gap-2 print:hidden"
+                  style={{ animationDelay: '0.6s' }}
+                >
+                  {post.tags.map((tag) => (
+                    <Link
+                      key={tag}
+                      href={`/blog?tag=${encodeURIComponent(tag)}`}
+                      className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wide text-white/90 backdrop-blur-xs transition-colors hover:border-signal hover:bg-signal hover:text-ink"
+                    >
+                      #{tag}
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
           </header>
 
@@ -199,6 +216,23 @@ export function BlogPostClient({
               documentSize={post.documentSize}
               documentUrl={post.documentUrl}
             />
+
+            {post.tags && post.tags.length > 0 && (
+              <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-6">
+                <span className="mr-1 text-[11px] font-bold uppercase tracking-[0.16em] text-ink/45">
+                  Tags
+                </span>
+                {post.tags.map((tag) => (
+                  <Link
+                    key={tag}
+                    href={`/blog?tag=${encodeURIComponent(tag)}`}
+                    className="rounded-lg border border-ink/10 bg-paper px-3 py-1 text-xs font-semibold text-deep transition-colors hover:border-deep/30 hover:bg-blue-50"
+                  >
+                    #{tag}
+                  </Link>
+                ))}
+              </div>
+            )}
 
             <BlogShareAndLikeBar
               slug={post.slug}

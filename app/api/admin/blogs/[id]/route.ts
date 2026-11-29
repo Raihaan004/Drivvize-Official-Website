@@ -4,7 +4,12 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { blogs } from '@/lib/db/schema';
 import { getAdminSession } from '@/lib/adminAuth';
-import { estimateReadTime, slugifyBlogTitle } from '@/lib/blogConstants';
+import {
+  estimateReadTime,
+  parseBlogTags,
+  serializeBlogTags,
+  slugifyBlogTitle,
+} from '@/lib/blogConstants';
 
 function parseOptionalDate(value: unknown): Date | null {
   if (typeof value !== 'string' || !value.trim()) return null;
@@ -90,6 +95,10 @@ export async function PUT(
       typeof body.category === 'string' && body.category.trim()
         ? body.category.trim()
         : existing.category;
+    const tags =
+      body.tags !== undefined
+        ? serializeBlogTags(parseBlogTags(body.tags))
+        : existing.tags;
     const author =
       typeof body.author === 'string' && body.author.trim()
         ? body.author.trim()
@@ -139,6 +148,7 @@ export async function PUT(
         excerpt,
         content,
         category,
+        tags,
         author,
         coverImage,
         readTime,

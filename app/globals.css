@@ -521,6 +521,11 @@
   }
 }
 
+.article-rich-html {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
 .article-rich-html h1 {
   font-size: 2rem;
   font-weight: 600;
@@ -625,12 +630,13 @@
   color: rgba(10, 16, 24, 0.55);
 }
 .article-rich-html table {
-  width: 100%;
+  width: 100% !important;
+  max-width: 100% !important;
   border-collapse: collapse;
   margin: 1.75rem 0;
   font-size: 0.9375rem;
   line-height: 1.5;
-  overflow-x: auto;
+  table-layout: auto;
   display: table;
 }
 .article-rich-html th,
@@ -639,7 +645,10 @@
   padding: 0.65rem 0.85rem;
   text-align: left;
   vertical-align: top;
-  min-width: 72px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 .article-rich-html th {
   background: #f5f6f8;

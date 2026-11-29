@@ -4,7 +4,12 @@ import { desc } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { blogs } from '@/lib/db/schema';
 import { getAdminSession } from '@/lib/adminAuth';
-import { estimateReadTime, slugifyBlogTitle } from '@/lib/blogConstants';
+import {
+  estimateReadTime,
+  parseBlogTags,
+  serializeBlogTags,
+  slugifyBlogTitle,
+} from '@/lib/blogConstants';
 
 function parseOptionalDate(value: unknown): Date | null {
   if (typeof value !== 'string' || !value.trim()) return null;
@@ -43,6 +48,7 @@ export async function POST(req: Request) {
     const rawSlug = typeof body.slug === 'string' ? body.slug.trim() : '';
     const excerpt = typeof body.excerpt === 'string' ? body.excerpt.trim() : '';
     const category = typeof body.category === 'string' ? body.category.trim() : '';
+    const tags = serializeBlogTags(parseBlogTags(body.tags));
     const author = typeof body.author === 'string' ? body.author.trim() : '';
     const coverImage = typeof body.coverImage === 'string' ? body.coverImage.trim() : '';
     const readTime = typeof body.readTime === 'string' ? body.readTime.trim() : '';
@@ -82,6 +88,7 @@ export async function POST(req: Request) {
         excerpt: excerpt || title.slice(0, 160),
         content,
         category: category || 'Functional Safety',
+        tags,
         author: author || 'Drivvize Engineering',
         coverImage: coverImage || null,
         readTime: readTime || estimateReadTime(content),

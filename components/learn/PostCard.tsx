@@ -8,6 +8,7 @@ export type PostCardItem = {
   slug: string;
   title: string;
   category: string;
+  tags?: string[];
   excerpt: string;
   image: string;
   author?: string;
@@ -109,6 +110,24 @@ export default function PostCard({
           <Link href={postHref} className="block">
             {titleAndExcerpt}
           </Link>
+        )}
+
+        {post.tags && post.tags.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            {post.tags.slice(0, 4).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-md border border-ink/10 bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-deep"
+              >
+                #{tag}
+              </span>
+            ))}
+            {post.tags.length > 4 && (
+              <span className="px-1 text-[11px] font-semibold text-ink/45">
+                +{post.tags.length - 4}
+              </span>
+            )}
+          </div>
         )}
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-4 border-t border-ink/10 pt-5 mt-6">

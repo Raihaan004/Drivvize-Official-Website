@@ -6,6 +6,7 @@ import {
   BlogEditorForm,
   type BlogEditorInitialData,
 } from '@/components/admin/BlogEditorForm';
+import { parseBlogTags } from '@/lib/blogConstants';
 
 interface EditBlogClientProps {
   blogId: string;
@@ -33,6 +34,7 @@ export function EditBlogClient({ blogId }: EditBlogClientProps) {
             title: b.title || '',
             slug: b.slug || '',
             category: b.category || 'Functional Safety',
+            tags: parseBlogTags(b.tags),
             author: b.author || 'Drivvize Engineering',
             readTime: b.readTime || '5 min read',
             coverImage: b.coverImage || '',

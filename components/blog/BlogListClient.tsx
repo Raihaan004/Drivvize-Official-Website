@@ -13,8 +13,15 @@ import PostCard from '@/components/learn/PostCard';
 
 export type { DbBlogRow };
 
-export function BlogListClient({ initialBlogs = [] }: { initialBlogs?: DbBlogRow[] }) {
+export function BlogListClient({
+  initialBlogs = [],
+  initialTag = '',
+}: {
+  initialBlogs?: DbBlogRow[];
+  initialTag?: string;
+}) {
   const [activeCategory, setActiveCategory] = useState<string>('All');
+  const [activeTag, setActiveTag] = useState<string>(initialTag);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const allPosts = useMemo(() => mergeBlogCards(initialBlogs), [initialBlogs]);
@@ -34,21 +41,27 @@ export function BlogListClient({ initialBlogs = [] }: { initialBlogs?: DbBlogRow
   }, [allPosts]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
+  const normalizedTag = activeTag.trim().toLowerCase();
 
   const filteredPosts = useMemo(() => {
     return allPosts.filter((post) => {
       const matchesCategory = activeCategory === 'All' || post.category === activeCategory;
       if (!matchesCategory) return false;
+      if (normalizedTag) {
+        const hasTag = post.tags.some((t) => t.toLowerCase() === normalizedTag);
+        if (!hasTag) return false;
+      }
       if (!normalizedQuery) return true;
 
       return (
         post.title.toLowerCase().includes(normalizedQuery) ||
         post.excerpt.toLowerCase().includes(normalizedQuery) ||
         post.category.toLowerCase().includes(normalizedQuery) ||
-        post.author.toLowerCase().includes(normalizedQuery)
+        post.author.toLowerCase().includes(normalizedQuery) ||
+        post.tags.some((t) => t.toLowerCase().includes(normalizedQuery))
       );
     });
-  }, [allPosts, activeCategory, normalizedQuery]);
+  }, [allPosts, activeCategory, normalizedTag, normalizedQuery]);
 
   const [featured, ...rest] = filteredPosts;
 
@@ -119,6 +132,16 @@ export function BlogListClient({ initialBlogs = [] }: { initialBlogs?: DbBlogRow
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4">
+                  {activeTag && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTag('')}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-deep px-3.5 py-1.5 text-xs font-bold text-white hover:bg-ink"
+                    >
+                      <span>Tag: #{activeTag}</span>
+                      <span aria-hidden="true">&times;</span>
+                    </button>
+                  )}
                   <div className="relative min-w-[240px] flex-1 sm:flex-initial">
                     <svg
                       className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40"
@@ -137,7 +160,7 @@ export function BlogListClient({ initialBlogs = [] }: { initialBlogs?: DbBlogRow
                       type="search"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search articles or author..."
+                      placeholder="Search articles, author, or tags..."
                       aria-label="Search articles"
                       className="w-full rounded-full border border-ink/15 bg-paper py-2 pl-10 pr-4 text-[13px] text-ink placeholder:text-ink/40 focus:border-ink focus:bg-white focus:outline-none"
                     />
@@ -167,6 +190,7 @@ export function BlogListClient({ initialBlogs = [] }: { initialBlogs?: DbBlogRow
                   type="button"
                   onClick={() => {
                     setActiveCategory('All');
+                    setActiveTag('');
                     setSearchQuery('');
                   }}
                   className="mt-6 rounded-full bg-ink px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-deep"

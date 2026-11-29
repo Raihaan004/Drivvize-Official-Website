@@ -30,6 +30,7 @@ import { compressImageToDataUrl } from './blogEditorHelpers';
 interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
+  fullWidth?: boolean;
 }
 
 type BlockFormat = 'p' | 'h1' | 'h2' | 'h3';
@@ -89,7 +90,7 @@ const TABLE_GRID_CELLS = Array.from({ length: 36 }, (_, idx) => ({
   c: (idx % 6) + 1,
 }));
 
-export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
+export function RichTextEditor({ value, onChange, fullWidth = false }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -650,7 +651,7 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
   const btnActive = 'bg-paper text-deep ring-1 ring-brand/30 font-semibold';
 
   return (
-    <div className="overflow-visible rounded-xl border border-line bg-white shadow-xs">
+    <div className="min-w-0 max-w-full overflow-visible rounded-xl border border-line bg-white shadow-xs">
       {/* Microsoft Word-style Toolbar */}
       <div
         ref={toolbarRef}
@@ -1375,10 +1376,10 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
       </div>
 
       {/* Document Page Canvas */}
-      <div className="rounded-b-xl bg-paper/60 p-4 sm:p-6">
-        <div className="relative mx-auto rounded-xl border border-line bg-white px-6 py-6 shadow-xs sm:px-10 sm:py-8">
+      <div className="min-w-0 max-w-full rounded-b-xl bg-paper/60 p-3 sm:p-5">
+        <div className="relative mx-auto min-w-0 max-w-full overflow-x-auto rounded-xl border border-line bg-white px-5 py-6 shadow-xs sm:px-8 sm:py-8">
           {isEmpty && (
-            <p className="pointer-events-none absolute left-6 top-6 text-[18px] text-ink/30 sm:left-10 sm:top-8">
+            <p className="pointer-events-none absolute top-6 left-5 text-[18px] text-ink/30 sm:top-8 sm:left-8">
               Start writing your blog post like in Word — select text to format headings, font
               size, colors, lists, quotes, or links...
             </p>
@@ -1396,7 +1397,9 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             onBlur={saveSelection}
-            className="article-rich-html min-h-[360px] text-[18px] leading-[1.75] text-ink outline-none"
+            className={`article-rich-html min-w-0 max-w-full text-[18px] leading-[1.75] text-ink outline-none ${
+              fullWidth ? 'min-h-[540px]' : 'min-h-[380px]'
+            }`}
           />
         </div>
       </div>

@@ -9,16 +9,23 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  Hash,
   Image as ImageIcon,
   Layers,
+  Maximize2,
+  Minimize2,
+  Plus,
   Tag,
   Trash2,
   UserCheck,
+  X,
 } from 'lucide-react';
 import {
   BLOG_CATEGORIES,
+  BLOG_TAG_SUGGESTIONS,
   BLOG_THUMBNAIL_PRESETS,
   estimateReadTime,
+  parseBlogTags,
   slugifyBlogTitle,
   toDateInputValue,
 } from '@/lib/blogConstants';
@@ -35,6 +42,7 @@ export interface BlogEditorInitialData {
   title: string;
   slug: string;
   category: string;
+  tags?: string[];
   author: string;
   readTime: string;
   coverImage: string;
@@ -116,6 +124,8 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
     toDateInputValue(initialData?.publishedAt) || new Date().toISOString().slice(0, 10),
   );
   const [coverImage, setCoverImage] = useState(initialData?.coverImage ?? '');
+  const [tags, setTags] = useState<string[]>(initialData?.tags ?? []);
+  const [tagInput, setTagInput] = useState('');
   const [excerpt, setExcerpt] = useState(initialData?.excerpt ?? '');
   const [content, setContent] = useState(initialData?.content ?? '');
   const [documentName, setDocumentName] = useState(initialData?.documentName ?? '');
@@ -126,6 +136,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
   );
 
   const [editorTab, setEditorTab] = useState<'write' | 'preview' | 'card'>('write');
+  const [isBodyFullWidth, setIsBodyFullWidth] = useState(false);
   const [showPresetPicker, setShowPresetPicker] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
@@ -153,6 +164,17 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
     if (!readTimeManuallyEdited) {
       setReadTime(estimateReadTime(value));
     }
+  };
+
+  const addTagsFromInput = (raw: string) => {
+    const incoming = parseBlogTags(raw);
+    if (incoming.length === 0) return;
+    setTags((prev) => parseBlogTags([...prev, ...incoming]));
+    setTagInput('');
+  };
+
+  const removeTag = (tagToRemove: string) => {
+    setTags((prev) => prev.filter((t) => t.toLowerCase() !== tagToRemove.toLowerCase()));
   };
 
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -225,6 +247,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
       title: title.trim(),
       slug: finalSlug,
       category: effectiveCategory,
+      tags: parseBlogTags([...tags, ...parseBlogTags(tagInput)]),
       author: author.trim() || writers[0]?.name || 'Drivvize Engineering',
       readTime: readTime.trim() || autoEstimatedReadTime,
       coverImage: coverImage.trim() || null,
@@ -311,6 +334,7 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
     slug: slug || 'preview-slug',
     title: title.trim() || 'Your Article Title Preview',
     category: effectiveCategory,
+    tags,
     excerpt:
       excerpt.trim() ||
       'Your short excerpt will appear here on the official Drivvize blog card.',
@@ -424,11 +448,15 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
         </div>
       )}
 
-      {/* Two-Column Editorial Studio */}
+      {/* Two-Column Editorial Studio (or Full-Width Editor Mode) */}
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* LEFT COLUMN: Writing Canvas (8 cols) */}
-        <div className="space-y-5 xl:col-span-8">
-          {/* Headline, Slug & Excerpt */}
+        {/* LEFT COLUMN: Writing Canvas */}
+        <div
+          className={`min-w-0 space-y-5 ${
+            isBodyFullWidth ? 'xl:col-span-12' : 'xl:col-span-8'
+          }`}
+        >
+          {/* Headline, Slug, Excerpt & Tags */}
           <div className="space-y-4 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)] sm:p-6">
             <div>
               <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-ink/60">
@@ -483,10 +511,88 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
                 />
               </div>
             </div>
+
+            {/* Blog Tags Input */}
+            <div className="border-t border-slate-100 pt-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink/60">
+                  <Hash className="h-3.5 w-3.5 text-brand" />
+                  <span>Article Tags</span>
+                </label>
+                <span className="text-[11px] text-ink/45">
+                  Press Enter or comma to add &bull; shown on public blog cards &amp; posts
+                </span>
+              </div>
+
+              {tags.length > 0 && (
+                <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                  {tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-deep"
+                    >
+                      <span>#{tag}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeTag(tag)}
+                        aria-label={`Remove tag ${tag}`}
+                        className="cursor-pointer rounded text-deep/60 hover:text-rose-600"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ',') {
+                      e.preventDefault();
+                      addTagsFromInput(tagInput);
+                    }
+                  }}
+                  placeholder="e.g., ISO 26262, SOTIF, PAS 8800, AI Safety..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-ink placeholder-ink/40 focus:border-brand focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => addTagsFromInput(tagInput)}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-bold text-ink transition-colors hover:bg-slate-200"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Tag</span>
+                </button>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-ink/40">
+                  Quick Add:
+                </span>
+                {BLOG_TAG_SUGGESTIONS.filter(
+                  (sug) => !tags.some((t) => t.toLowerCase() === sug.toLowerCase()),
+                )
+                  .slice(0, 8)
+                  .map((sug) => (
+                    <button
+                      key={sug}
+                      type="button"
+                      onClick={() => addTagsFromInput(sug)}
+                      className="cursor-pointer rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-ink/65 transition-colors hover:border-brand/40 hover:bg-blue-50 hover:text-deep"
+                    >
+                      + {sug}
+                    </button>
+                  ))}
+              </div>
+            </div>
           </div>
 
           {/* Rich Text Canvas & Previews */}
-          <div className="rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)] sm:p-6">
+          <div className="min-w-0 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)] sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-ink">
@@ -496,30 +602,67 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
                   Supports headings, tables, code blocks, callouts, and inline images.
                 </p>
               </div>
-              <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
-                {(['write', 'preview', 'card'] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setEditorTab(tab)}
-                    className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
-                      editorTab === tab
-                        ? 'bg-white text-ink shadow-xs'
-                        : 'text-ink/60 hover:text-ink'
-                    }`}
-                  >
-                    {tab === 'write' ? 'Write' : tab === 'preview' ? 'Article Preview' : 'Card Preview'}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+                  {(['write', 'preview', 'card'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setEditorTab(tab)}
+                      className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                        editorTab === tab
+                          ? 'bg-white text-ink shadow-xs'
+                          : 'text-ink/60 hover:text-ink'
+                      }`}
+                    >
+                      {tab === 'write'
+                        ? 'Write'
+                        : tab === 'preview'
+                        ? 'Article Preview'
+                        : 'Card Preview'}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsBodyFullWidth((prev) => !prev)}
+                  title={
+                    isBodyFullWidth
+                      ? 'Return to split sidebar view'
+                      : 'Expand Article Body Content to full width'
+                  }
+                  className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                    isBodyFullWidth
+                      ? 'border-deep bg-deep text-white'
+                      : 'border-slate-200 bg-white text-ink hover:bg-slate-50'
+                  }`}
+                >
+                  {isBodyFullWidth ? (
+                    <>
+                      <Minimize2 className="h-3.5 w-3.5" />
+                      <span>Split View</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      <span>Full Width</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
 
             {editorTab === 'write' && (
-              <RichTextEditor value={content} onChange={handleContentChange} />
+              <RichTextEditor
+                value={content}
+                onChange={handleContentChange}
+                fullWidth={isBodyFullWidth}
+              />
             )}
 
             {editorTab === 'preview' && (
-              <div className="rounded-xl border border-slate-200 bg-white p-6">
+              <div className="min-w-0 overflow-x-auto rounded-xl border border-slate-200 bg-white p-6">
                 {content.replace(/<[^>]+>/g, '').trim() ? (
                   <ArticleContent content={content} />
                 ) : (
@@ -540,8 +683,14 @@ export function BlogEditorForm({ mode, blogId, initialData }: BlogEditorFormProp
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Publishing Inspector Sidebar (4 cols) */}
-        <aside className="space-y-5 xl:col-span-4">
+        {/* RIGHT COLUMN: Publishing Inspector Sidebar */}
+        <aside
+          className={`min-w-0 ${
+            isBodyFullWidth
+              ? 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:col-span-12'
+              : 'space-y-5 xl:col-span-4'
+          }`}
+        >
           {/* Publishing Status & Schedule */}
           <div className="space-y-4 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(10,16,24,0.03)]">
             <div className="flex items-center gap-2 border-b border-slate-100 pb-3">

@@ -9,9 +9,19 @@ export const metadata: Metadata = {
     'In-depth technical articles on ISO 26262 functional safety, ISO/SAE 21434 automotive cybersecurity, SOTIF methodologies, and Software-Defined Vehicle engineering.',
 };
 
-export default async function BlogIndexPage() {
+export default async function BlogIndexPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tag?: string }>;
+}) {
   await connection();
-  const formattedBlogs = await getPublishedBlogRows();
+  const [formattedBlogs, resolvedParams] = await Promise.all([
+    getPublishedBlogRows(),
+    searchParams ?? Promise.resolve({} as { tag?: string }),
+  ]);
 
-  return <BlogListClient initialBlogs={formattedBlogs} />;
+  const initialTag =
+    typeof resolvedParams?.tag === 'string' ? resolvedParams.tag.trim() : '';
+
+  return <BlogListClient initialBlogs={formattedBlogs} initialTag={initialTag} />;
 }

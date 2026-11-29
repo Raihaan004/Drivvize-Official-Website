@@ -11,6 +11,21 @@ export const BLOG_CATEGORIES = [
   'Industry Insights',
 ] as const;
 
+export const BLOG_TAG_SUGGESTIONS = [
+  'ISO 26262',
+  'SOTIF',
+  'ISO/SAE 21434',
+  'ASPICE',
+  'EU CRA',
+  'SEooC',
+  'ADAS',
+  'SDV',
+  'PAS 8800',
+  'AI Safety',
+  'ASIL',
+  'Cybersecurity',
+] as const;
+
 export const BLOG_AUTHORS = [
   'Drivvize Engineering',
   'Mohammed Raihaan',
@@ -42,6 +57,7 @@ export interface DbBlogRow {
   slug: string;
   excerpt: string | null;
   category: string;
+  tags: string | null;
   author: string;
   readTime: string | null;
   coverImage: string | null;
@@ -54,11 +70,52 @@ export interface BlogCardData {
   slug: string;
   title: string;
   category: string;
+  tags: string[];
   excerpt: string;
   image: string;
   author: string;
   publishedAt: string | null;
   readTimeLabel: string;
+}
+
+export function parseBlogTags(raw: unknown): string[] {
+  let list: string[] = [];
+
+  if (Array.isArray(raw)) {
+    list = raw.filter((item): item is string => typeof item === 'string');
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown;
+        if (Array.isArray(parsed)) {
+          list = parsed.filter((item): item is string => typeof item === 'string');
+        }
+      } catch {
+        list = trimmed.split(',');
+      }
+    } else if (trimmed) {
+      list = trimmed.split(',');
+    }
+  }
+
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const item of list) {
+    const clean = item.replace(/^#+/, '').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      normalized.push(clean);
+    }
+  }
+  return normalized;
+}
+
+export function serializeBlogTags(tags: string[]): string | null {
+  const clean = parseBlogTags(tags);
+  return clean.length > 0 ? JSON.stringify(clean) : null;
 }
 
 export function slugifyBlogTitle(text: string): string {
@@ -106,6 +163,7 @@ export function mergeBlogCards(dbRows: DbBlogRow[]): BlogCardData[] {
     slug: b.slug,
     title: b.title,
     category: b.category || 'Functional Safety',
+    tags: parseBlogTags(b.tags),
     excerpt:
       b.excerpt ||
       'Technical engineering insights on automotive functional safety and cybersecurity.',

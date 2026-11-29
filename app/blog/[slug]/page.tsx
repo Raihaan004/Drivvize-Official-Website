@@ -7,7 +7,7 @@ import { eq, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { blogs, blogViews } from '@/lib/db/schema';
 import { IMG } from '@/components/premium-home/data';
-import { mergeBlogCards } from '@/lib/blogConstants';
+import { mergeBlogCards, parseBlogTags } from '@/lib/blogConstants';
 import {
   getApprovedBlogComments,
   getBlogEngagement,
@@ -83,6 +83,7 @@ export default async function BlogPostPage({ params }: Props) {
         slug: result.slug,
         title: result.title,
         category: result.category || 'Functional Safety',
+        tags: parseBlogTags(result.tags),
         excerpt: result.excerpt || '',
         image: result.coverImage || IMG.aerialRoad,
         author: result.author || 'Drivvize Engineering',

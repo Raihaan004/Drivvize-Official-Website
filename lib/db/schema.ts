@@ -56,6 +56,7 @@ export const blogs = pgTable('blogs', {
   content: text('content').notNull(),
   coverImage: text('cover_image'),
   category: varchar('category', { length: 100 }).default('Functional Safety').notNull(),
+  tags: text('tags'),
   author: varchar('author', { length: 100 }).default('Drivvize Engineering').notNull(),
   readTime: varchar('read_time', { length: 50 }).default('5 min read'),
   documentName: varchar('document_name', { length: 255 }),
