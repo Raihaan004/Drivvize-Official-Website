@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  isAdminAuthConfigured,
   validateAdminCredentials,
   signAdminToken,
   setAdminSessionCookie,
@@ -7,10 +8,23 @@ import {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { email, password } = body;
+    if (!isAdminAuthConfigured()) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'ADMIN_AUTH_NOT_CONFIGURED',
+          error:
+            'Admin credentials are not configured. Set ADMIN_EMAIL and ADMIN_PASSWORD in .env.local.',
+        },
+        { status: 503 },
+      );
+    }
 
-    if (!email || !password) {
+    const body = (await req.json()) as { email?: unknown; password?: unknown };
+    const email = typeof body.email === 'string' ? body.email : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (!email.trim() || !password.trim()) {
       return NextResponse.json(
         { success: false, error: 'Email and password are required' },
         { status: 400 },
@@ -21,13 +35,15 @@ export async function POST(req: Request) {
 
     if (!isValid) {
       return NextResponse.json(
-        { success: false, error: 'Invalid admin credentials' },
+        { success: false, error: 'Invalid admin email or password' },
         { status: 401 },
       );
     }
 
     const token = signAdminToken(email);
-    await setAdminSessionCookie(token);
+    const forwardedProto = req.headers.get('x-forwarded-proto');
+    const isHttps = forwardedProto === 'https' || req.url.startsWith('https://');
+    await setAdminSessionCookie(token, isHttps);
 
     return NextResponse.json({
       success: true,
@@ -45,4 +61,3 @@ export async function POST(req: Request) {
     );
   }
 }
-

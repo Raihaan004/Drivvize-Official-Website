@@ -2,11 +2,6 @@ import crypto from 'crypto';
 import { cookies } from 'next/headers';
 
 const SESSION_COOKIE_NAME = 'drivvize_admin_session';
-const JWT_SECRET = process.env.ADMIN_JWT_SECRET || 'drivvize_secure_admin_jwt_secret_key_2026_production';
-
-// Default Admin credentials (can be overridden in .env.local)
-export const DEFAULT_ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@drivvize.com';
-export const DEFAULT_ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 
 interface AdminPayload {
   email: string;
@@ -14,14 +9,57 @@ interface AdminPayload {
   exp: number;
 }
 
+function getConfiguredAdminCredentials(): { email: string; password: string } | null {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase() ?? '';
+  const password = process.env.ADMIN_PASSWORD?.trim() ?? '';
+
+  if (!email || !password) {
+    return null;
+  }
+
+  return { email, password };
+}
+
+function getSessionSecret(): string {
+  const explicitSecret = process.env.ADMIN_JWT_SECRET?.trim();
+  if (explicitSecret) {
+    return explicitSecret;
+  }
+
+  const creds = getConfiguredAdminCredentials();
+  const seed = `${creds?.email ?? ''}:${creds?.password ?? ''}:${process.env.DATABASE_URL ?? ''}`;
+  return crypto.createHash('sha256').update(seed).digest('hex');
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
 /**
- * Validate credentials against configured admin credentials.
+ * Returns true when ADMIN_EMAIL and ADMIN_PASSWORD are both configured in .env.local / env.
+ */
+export function isAdminAuthConfigured(): boolean {
+  return getConfiguredAdminCredentials() !== null;
+}
+
+/**
+ * Validate submitted credentials strictly against ADMIN_EMAIL and ADMIN_PASSWORD from env.
  */
 export function validateAdminCredentials(email: string, pass: string): boolean {
-  const targetEmail = (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
-  const targetPass = (process.env.ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD).trim();
+  const configured = getConfiguredAdminCredentials();
+  if (!configured) return false;
 
-  return email.trim().toLowerCase() === targetEmail && pass.trim() === targetPass;
+  const submittedEmail = email.trim().toLowerCase();
+  const submittedPass = pass.trim();
+
+  if (!submittedEmail || !submittedPass) return false;
+
+  return (
+    safeEqual(submittedEmail, configured.email) &&
+    safeEqual(submittedPass, configured.password)
+  );
 }
 
 /**
@@ -36,7 +74,7 @@ export function signAdminToken(email: string): string {
 
   const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const signature = crypto
-    .createHmac('sha256', JWT_SECRET)
+    .createHmac('sha256', getSessionSecret())
     .update(encodedPayload)
     .digest('base64url');
 
@@ -44,26 +82,36 @@ export function signAdminToken(email: string): string {
 }
 
 /**
- * Verify and decode an admin HMAC token.
+ * Verify and decode an admin HMAC token against active env config.
  */
 export function verifyAdminToken(token: string): AdminPayload | null {
   try {
+    const configured = getConfiguredAdminCredentials();
+    if (!configured) return null;
+
     const parts = token.split('.');
     if (parts.length !== 2) return null;
 
     const [encodedPayload, signature] = parts;
     const expectedSignature = crypto
-      .createHmac('sha256', JWT_SECRET)
+      .createHmac('sha256', getSessionSecret())
       .update(encodedPayload)
       .digest('base64url');
 
-    if (signature !== expectedSignature) return null;
+    const sigBuf = Buffer.from(signature, 'utf8');
+    const expBuf = Buffer.from(expectedSignature, 'utf8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
 
     const payload: AdminPayload = JSON.parse(
       Buffer.from(encodedPayload, 'base64url').toString('utf8'),
     );
 
-    if (Date.now() > payload.exp) return null;
+    if (!payload.exp || Date.now() > payload.exp) return null;
+    if (!payload.email || !safeEqual(payload.email.trim().toLowerCase(), configured.email)) {
+      return null;
+    }
 
     return payload;
   } catch {
@@ -72,9 +120,10 @@ export function verifyAdminToken(token: string): AdminPayload | null {
 }
 
 /**
- * Get current admin session from incoming cookies (async in Next.js 15+).
+ * Get current admin session from incoming cookies.
  */
 export async function getAdminSession(): Promise<AdminPayload | null> {
+  if (!isAdminAuthConfigured()) return null;
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
@@ -84,11 +133,11 @@ export async function getAdminSession(): Promise<AdminPayload | null> {
 /**
  * Set the admin session cookie on the response headers.
  */
-export async function setAdminSessionCookie(token: string) {
+export async function setAdminSessionCookie(token: string, isSecureRequest = false) {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureRequest,
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24 * 7, // 7 days
@@ -104,4 +153,3 @@ export async function clearAdminSessionCookie() {
 }
 
 export { SESSION_COOKIE_NAME };
-
