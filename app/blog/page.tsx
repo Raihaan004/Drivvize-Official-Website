@@ -1,3 +1,4 @@
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { getPublishedBlogRows } from '@/lib/blogQueries';
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
     'In-depth technical articles on ISO 26262 functional safety, ISO/SAE 21434 automotive cybersecurity, SOTIF methodologies, and Software-Defined Vehicle engineering.',
 };
 
-export default async function BlogIndexPage({
+async function BlogIndexContent({
   searchParams,
 }: {
   searchParams?: Promise<{ tag?: string }>;
@@ -24,4 +25,16 @@ export default async function BlogIndexPage({
     typeof resolvedParams?.tag === 'string' ? resolvedParams.tag.trim() : '';
 
   return <BlogListClient initialBlogs={formattedBlogs} initialTag={initialTag} />;
+}
+
+export default function BlogIndexPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tag?: string }>;
+}) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-ink" />}>
+      <BlogIndexContent searchParams={searchParams} />
+    </Suspense>
+  );
 }

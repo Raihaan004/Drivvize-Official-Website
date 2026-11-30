@@ -1,3 +1,4 @@
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { createHash } from 'node:crypto';
 import { headers } from 'next/headers';
@@ -60,7 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: 'Article Not Found | Drivvize' };
 }
 
-export default async function BlogPostPage({ params }: Props) {
+async function BlogPostContent({ params }: Props) {
   await connection();
   const { slug } = await params;
 
@@ -152,5 +153,13 @@ export default async function BlogPostPage({ params }: Props) {
       initialEngagement={engagement}
       initialComments={comments}
     />
+  );
+}
+
+export default function BlogPostPage({ params }: Props) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-ink" />}>
+      <BlogPostContent params={params} />
+    </Suspense>
   );
 }

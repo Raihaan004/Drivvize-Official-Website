@@ -1,3 +1,4 @@
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { LearnClient } from '@/components/learn/LearnClient';
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
     'Download authoritative automotive engineering whitepapers and guides: ISO 26262 SEooC Functional Safety Training, Vehicle-to-Everything (V2X) architecture, and EU Cyber Resilience Act (CRA) compliance.',
 };
 
-export default async function LearnPage() {
+async function LearnContent() {
   await connection();
   const [initialKnowledge, initialBlogs] = await Promise.all([
     getCachedFsfArticles(4),
@@ -18,4 +19,12 @@ export default async function LearnPage() {
   ]);
 
   return <LearnClient initialKnowledge={initialKnowledge} initialBlogs={initialBlogs} />;
+}
+
+export default function LearnPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-ink" />}>
+      <LearnContent />
+    </Suspense>
+  );
 }

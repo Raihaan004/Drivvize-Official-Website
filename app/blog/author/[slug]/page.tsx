@@ -1,3 +1,4 @@
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function BlogAuthorPage({ params }: Props) {
+async function BlogAuthorContent({ params }: Props) {
   await connection();
   const { slug } = await params;
   const profile = await getBlogAuthorProfile(slug);
@@ -36,3 +37,10 @@ export default async function BlogAuthorPage({ params }: Props) {
   return <AuthorProfileClient profile={profile} />;
 }
 
+export default function BlogAuthorPage({ params }: Props) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <BlogAuthorContent params={params} />
+    </Suspense>
+  );
+}
