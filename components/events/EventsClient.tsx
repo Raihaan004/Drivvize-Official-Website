@@ -1,82 +1,26 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Bell, Search, X } from 'lucide-react';
 import Nav from '@/components/premium-home/Nav';
 import Footer from '@/components/premium-home/Footer';
 import { Reveal } from '@/components/premium-home/hooks';
 import type { PublicPastEvent, PublicUpcomingEvent } from '@/lib/eventQueries';
+import { dayRange, longDate, month, weekday, type EventKind } from './events-data';
 import {
-  dayRange,
-  icsFor,
-  longDate,
-  month,
-  PAST,
-  UPCOMING,
-  weekday,
-  type DrivvizeEvent,
-  type EventKind,
-} from './events-data';
+  Arrow,
+  CalendarMenu,
+  Hosts,
+  KindBadge,
+  ShareEventButton,
+} from './EventUiParts';
+import { RegistrationModal } from './RegistrationModal';
+import { EventNotifyModal, EventSubscribeForm } from './EventNotifyModal';
+import { PastEventModal } from './PastEventModal';
 
 type KindFilter = 'all' | EventKind;
-
-const Arrow = ({ className = '' }: { className?: string }) => (
-  <svg width="18" height="10" viewBox="0 0 18 10" className={className}>
-    <path d="M0 5h16M12 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" />
-  </svg>
-);
-
-const KindBadge = ({ kind, dark = false }: { kind: EventKind; dark?: boolean }) => (
-  <span
-    className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${
-      kind === 'internal'
-        ? dark
-          ? 'bg-white text-ink'
-          : 'bg-ink text-white'
-        : 'bg-signal text-ink'
-    }`}
-  >
-    <i className="h-1.5 w-1.5 rotate-45 bg-current" />
-    {kind === 'internal' ? 'Internal event' : 'External event'}
-  </span>
-);
-
-const initials = (n: string) =>
-  n
-    .split(' ')
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('');
-
-function Hosts({ names, dark = false }: { names: string[]; dark?: boolean }) {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex -space-x-2">
-        {names.map((n) => (
-          <span
-            key={n}
-            title={n}
-            className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-[11px] font-bold ${
-              dark ? 'border-ink bg-white text-ink' : 'border-white bg-deep text-white'
-            }`}
-          >
-            {initials(n)}
-          </span>
-        ))}
-      </div>
-      <p className={`text-sm font-semibold leading-tight ${dark ? 'text-white' : 'text-ink'}`}>
-        <span
-          className={`block text-[10px] font-bold uppercase tracking-[0.16em] ${
-            dark ? 'text-white/50' : 'text-ink/40'
-          }`}
-        >
-          Conducted by
-        </span>
-        {names.join(' & ')}
-      </p>
-    </div>
-  );
-}
 
 function useCountdown(iso?: string) {
   const [now, setNow] = useState<number | null>(null);
@@ -99,210 +43,6 @@ function useCountdown(iso?: string) {
   };
 }
 
-function addToCalendar(e: DrivvizeEvent) {
-  const url = URL.createObjectURL(new Blob([icsFor(e)], { type: 'text/calendar' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${e.id}.ics`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function RegistrationModal({
-  event,
-  onClose,
-}: {
-  event: PublicUpcomingEvent;
-  onClose: () => void;
-}) {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [company, setCompany] = useState('');
-  const [notes, setNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  const handleSubmit = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/events/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          eventId: event.dbId ?? null,
-          eventSlug: event.id,
-          eventTitle: event.title,
-          name,
-          email,
-          phone,
-          company,
-          notes,
-        }),
-      });
-      const data = (await res.json()) as {
-        success?: boolean;
-        message?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.success) {
-        setError(data.error || 'Could not complete registration.');
-        return;
-      }
-      setSuccessMsg(data.message || 'Registration confirmed.');
-    } catch {
-      setError('Network error while submitting registration.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-white text-ink shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-line bg-ink px-6 py-5 text-white">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-signal">
-              {event.start ? 'Event Registration' : 'Notify Me'}
-            </p>
-            <h3 className="mt-1 text-lg font-semibold leading-snug">{event.title}</h3>
-            <p className="mt-1 text-xs text-white/65">
-              {longDate(event)}
-              {event.time ? ` · ${event.time}` : ''}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close registration modal"
-            className="cursor-pointer rounded-full px-2.5 py-1 text-lg text-white/60 hover:bg-white/10 hover:text-white"
-          >
-            &times;
-          </button>
-        </div>
-
-        <div className="p-6">
-          {successMsg ? (
-            <div className="space-y-4 py-4 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold">
-                ✓
-              </div>
-              <p className="text-base font-bold text-ink">{successMsg}</p>
-              <button
-                type="button"
-                onClick={onClose}
-                className="cursor-pointer rounded-full bg-ink px-6 py-2.5 text-xs font-bold text-white hover:bg-deep"
-              >
-                Done
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {error && (
-                <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                  {error}
-                </p>
-              )}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink/70">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Your name"
-                    className="w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink/70">
-                    Email *
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@company.com"
-                    className="w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:bg-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink/70">
-                    Phone
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91 ..."
-                    className="w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink/70">
-                    Company / OEM
-                  </label>
-                  <input
-                    type="text"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    placeholder="Organization"
-                    className="w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:bg-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink/70">
-                  Questions or Topics of Interest (Optional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Any specific standard or topic you'd like covered..."
-                  className="w-full rounded-xl border border-line bg-paper p-3 text-sm text-ink focus:border-brand focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="cursor-pointer rounded-full border border-line px-5 py-2.5 text-xs font-bold text-ink hover:bg-paper"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="cursor-pointer rounded-full bg-signal px-6 py-2.5 text-xs font-bold text-ink hover:bg-yellow-400 disabled:opacity-60"
-                >
-                  {submitting
-                    ? 'Submitting...'
-                    : event.start
-                    ? 'Confirm Registration'
-                    : 'Notify Me'}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Featured({
   e,
   onRegister,
@@ -314,8 +54,12 @@ function Featured({
   return (
     <Reveal className="mb-20">
       <div id={e.id} className="relative isolate overflow-hidden bg-ink text-white scroll-mt-28">
-        <img src={e.image} alt={e.title} className="absolute inset-0 -z-20 h-full w-full object-cover" />
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(10,16,24,0.95),rgba(10,16,24,0.7)_55%,rgba(10,16,24,0.5))]" />
+        <img
+          src={e.image}
+          alt={e.title}
+          className="absolute inset-0 -z-20 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(10,16,24,0.95),rgba(10,16,24,0.72)_55%,rgba(10,16,24,0.52))]" />
         <div className="grid gap-12 p-8 sm:p-12 lg:grid-cols-12 lg:p-16">
           <div className="lg:col-span-7">
             <div className="mb-8 flex flex-wrap items-center gap-3">
@@ -326,7 +70,20 @@ function Featured({
               </span>
             </div>
             <h2 className="title text-white text-[clamp(2rem,4.2vw,3.8rem)]">{e.title}</h2>
-            <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-white/70">{e.about}</p>
+            <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-white/75">{e.about}</p>
+
+            {e.tags.length > 0 && (
+              <div className="mt-6 flex flex-wrap gap-2">
+                {e.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-white/20 bg-white/[0.06] px-3 py-1 text-[11px] font-semibold text-white/80"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
 
             <dl className="mt-10 grid gap-6 sm:grid-cols-3">
               {[
@@ -342,6 +99,18 @@ function Featured({
                 </div>
               ))}
             </dl>
+
+            {e.agenda && e.agenda.length > 0 && (
+              <ul className="mt-8 grid gap-2.5 sm:grid-cols-2">
+                {e.agenda.map((item) => (
+                  <li key={item} className="flex gap-2.5 text-sm text-white/75">
+                    <i className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rotate-45 bg-signal" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
+
             <div className="mt-10">
               <Hosts names={e.hosts} dark />
             </div>
@@ -372,13 +141,13 @@ function Featured({
                 ))}
               </div>
             )}
-            <div className="flex flex-wrap gap-3">
+
+            <div className="flex flex-wrap items-center gap-3">
               {e.registrationUrl ? (
                 <a
                   href={e.registrationUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Register via Google Form"
                   className="group inline-flex items-center gap-3 rounded-full bg-signal px-7 py-4 text-[14px] font-bold text-ink transition-transform hover:-translate-y-0.5"
                 >
                   {e.start ? 'Register' : 'Notify me'}
@@ -394,15 +163,8 @@ function Featured({
                   <Arrow className="transition-transform group-hover:translate-x-1.5" />
                 </button>
               )}
-              {e.start && (
-                <button
-                  type="button"
-                  onClick={() => addToCalendar(e)}
-                  className="cursor-pointer rounded-full border border-white/40 px-7 py-4 text-[14px] font-semibold transition-colors hover:bg-white hover:text-ink"
-                >
-                  Add to calendar
-                </button>
-              )}
+              <CalendarMenu event={e} dark />
+              <ShareEventButton slug={e.id} title={e.title} dark />
             </div>
           </div>
         </div>
@@ -457,6 +219,14 @@ function EventRow({
               <span className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ink/60">
                 {e.format}
               </span>
+              {e.tags.slice(0, 2).map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink/60"
+                >
+                  {tag}
+                </span>
+              ))}
             </div>
             <h3 className="text-[clamp(1.35rem,2.3vw,2rem)] font-light leading-tight tracking-tight transition-colors group-hover:text-deep">
               {e.title}
@@ -478,7 +248,7 @@ function EventRow({
                 open ? 'rotate-45 bg-signal !border-signal' : ''
               }`}
             >
-              <svg width="12" height="12" viewBox="0 0 12 12">
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
                 <path d="M6 1v10M1 6h10" stroke="currentColor" strokeWidth="1.6" />
               </svg>
             </span>
@@ -493,7 +263,12 @@ function EventRow({
           <div className="overflow-hidden">
             <div className="grid gap-10 pb-12 sm:pl-[9rem] lg:grid-cols-12">
               <div className="relative aspect-[4/3] overflow-hidden bg-deep lg:col-span-4">
-                <img src={e.image} alt={e.title} loading="lazy" className="h-full w-full object-cover" />
+                <img
+                  src={e.image}
+                  alt={e.title}
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
               </div>
               <div className="lg:col-span-8">
                 <p className="eyebrow mb-4 !text-[11px] text-brand">About this event</p>
@@ -527,13 +302,12 @@ function EventRow({
 
                 <div className="mt-8 flex flex-wrap items-center justify-between gap-6">
                   <Hosts names={e.hosts} />
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {e.registrationUrl ? (
                       <a
                         href={e.registrationUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title="Register via Google Form"
                         className="group/b inline-flex items-center gap-3 rounded-full bg-signal px-6 py-3.5 text-[13px] font-bold transition-transform hover:-translate-y-0.5"
                       >
                         {e.start ? 'Register' : 'Notify me'}
@@ -549,15 +323,8 @@ function EventRow({
                         <Arrow className="transition-transform group-hover/b:translate-x-1.5" />
                       </button>
                     )}
-                    {e.start && (
-                      <button
-                        type="button"
-                        onClick={() => addToCalendar(e)}
-                        className="cursor-pointer rounded-full border border-ink px-6 py-3.5 text-[13px] font-bold transition-colors hover:bg-ink hover:text-white"
-                      >
-                        Add to calendar
-                      </button>
-                    )}
+                    <CalendarMenu event={e} compact />
+                    <ShareEventButton slug={e.id} title={e.title} />
                   </div>
                 </div>
               </div>
@@ -570,26 +337,110 @@ function EventRow({
 }
 
 export function EventsClient({
-  initialUpcoming = UPCOMING,
-  initialPast = PAST,
+  initialUpcoming = [],
+  initialPast = [],
 }: {
   initialUpcoming?: PublicUpcomingEvent[];
   initialPast?: PublicPastEvent[];
 }) {
+  const searchParams = useSearchParams();
   const [kind, setKind] = useState<KindFilter>('all');
-  const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
+  const [scope, setScope] = useState<'upcoming' | 'past'>(() =>
+    searchParams.get('scope') === 'past' ? 'past' : 'upcoming',
+  );
+  const [searchQuery, setSearchQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [registerEvent, setRegisterEvent] = useState<PublicUpcomingEvent | null>(null);
+  const [selectedPast, setSelectedPast] = useState<PublicPastEvent | null>(null);
+  const [notifyModalOpen, setNotifyModalOpen] = useState(false);
 
-  const up = initialUpcoming
-    .filter((e) => kind === 'all' || e.kind === kind)
-    .sort((a, b) => (a.start ?? '9').localeCompare(b.start ?? '9'));
-  const featured =
-    up.find((e) => e.isFeatured && e.start) ?? up.find((e) => e.start) ?? up.find((e) => e.isFeatured);
-  const rest = up.filter((e) => e !== featured);
-  const past = initialPast
-    .filter((e) => kind === 'all' || e.kind === kind)
-    .sort((a, b) => b.year - a.year);
+  // Sync deep-link URL hash (#slug) & ?register=<slug>
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const registerSlug = searchParams.get('register')?.trim();
+      const rawHash = window.location.hash.replace(/^#/, '').trim();
+      const targetSlug = registerSlug || rawHash;
+      if (!targetSlug) return;
+
+      const upcomingMatch = initialUpcoming.find((e) => e.id === targetSlug);
+      if (upcomingMatch) {
+        setScope('upcoming');
+        setKind('all');
+        setSearchQuery('');
+        setOpen(upcomingMatch.id);
+        if (registerSlug && !upcomingMatch.registrationUrl) {
+          setRegisterEvent(upcomingMatch);
+        }
+        window.setTimeout(() => {
+          document.getElementById(upcomingMatch.id)?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start',
+          });
+        }, 120);
+        return;
+      }
+
+      const pastMatch = initialPast.find((e) => e.id === targetSlug);
+      if (pastMatch) {
+        setScope('past');
+        setKind('all');
+        setSearchQuery('');
+        setSelectedPast(pastMatch);
+      }
+    };
+
+    syncFromUrl();
+    window.addEventListener('hashchange', syncFromUrl);
+    return () => window.removeEventListener('hashchange', syncFromUrl);
+  }, [initialUpcoming, initialPast, searchParams]);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const up = useMemo(
+    () =>
+      initialUpcoming.filter((e) => {
+        if (kind !== 'all' && e.kind !== kind) return false;
+        if (!normalizedQuery) return true;
+        return (
+          e.title.toLowerCase().includes(normalizedQuery) ||
+          e.location.toLowerCase().includes(normalizedQuery) ||
+          e.about.toLowerCase().includes(normalizedQuery) ||
+          e.hosts.some((h) => h.toLowerCase().includes(normalizedQuery)) ||
+          e.tags.some((t) => t.toLowerCase().includes(normalizedQuery))
+        );
+      }),
+    [initialUpcoming, kind, normalizedQuery],
+  );
+
+  const featured = useMemo(
+    () =>
+      !normalizedQuery
+        ? up.find((e) => e.isFeatured && e.start) ??
+          up.find((e) => e.start) ??
+          up.find((e) => e.isFeatured) ??
+          up[0]
+        : undefined,
+    [up, normalizedQuery],
+  );
+
+  const rest = useMemo(() => up.filter((e) => e !== featured), [up, featured]);
+
+  const past = useMemo(
+    () =>
+      initialPast.filter((e) => {
+        if (kind !== 'all' && e.kind !== kind) return false;
+        if (!normalizedQuery) return true;
+        return (
+          e.title.toLowerCase().includes(normalizedQuery) ||
+          (e.about ?? '').toLowerCase().includes(normalizedQuery) ||
+          (e.location ?? '').toLowerCase().includes(normalizedQuery) ||
+          e.role.toLowerCase().includes(normalizedQuery) ||
+          (e.hosts ?? []).some((h) => h.toLowerCase().includes(normalizedQuery)) ||
+          (e.tags ?? []).some((t) => t.toLowerCase().includes(normalizedQuery))
+        );
+      }),
+    [initialPast, kind, normalizedQuery],
+  );
 
   return (
     <div className="bg-white text-ink selection:bg-signal selection:text-ink">
@@ -618,21 +469,36 @@ export function EventsClient({
                 </span>
               ))}
             </h1>
-            <p
-              className="fade-up mt-8 max-w-lg text-[17px] leading-relaxed text-white/75"
+            <div
+              className="fade-up mt-8 flex flex-wrap items-center justify-between gap-6"
               style={{ animationDelay: '0.9s' }}
             >
-              Our own trainings and workshops, and the industry conferences where we speak.
-            </p>
+              <p className="max-w-lg text-[17px] leading-relaxed text-white/75">
+                Our own trainings and workshops, and the industry conferences where we speak.
+              </p>
+              <button
+                type="button"
+                onClick={() => setNotifyModalOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-white/30 bg-white/10 px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-white backdrop-blur transition-colors hover:border-signal hover:bg-signal hover:text-ink"
+              >
+                <Bell className="h-4 w-4" />
+                <span>Get Event Alerts</span>
+              </button>
+            </div>
           </div>
         </section>
 
         <section className="py-20 lg:py-28">
           <div className="mx-auto max-w-[1320px] px-6 lg:px-10">
-            {/* controls */}
-            <div className="mb-16 flex flex-col gap-6 border-b border-ink/10 pb-6 md:flex-row md:items-center md:justify-between">
+            {/* Controls */}
+            <div className="mb-14 flex flex-col gap-5 border-b border-ink/10 pb-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex gap-8" role="tablist" aria-label="Upcoming or past">
-                {(['upcoming', 'past'] as const).map((s) => (
+                {(
+                  [
+                    ['upcoming', `Upcoming (${initialUpcoming.length})`],
+                    ['past', `Past (${initialPast.length})`],
+                  ] as const
+                ).map(([s, label]) => (
                   <button
                     key={s}
                     type="button"
@@ -643,7 +509,7 @@ export function EventsClient({
                       scope === s ? 'text-ink' : 'text-ink/40 hover:text-ink/70'
                     }`}
                   >
-                    {s}
+                    {label}
                     <span
                       className={`absolute inset-x-0 -bottom-[25px] h-[3px] origin-left bg-signal transition-transform duration-500 ${
                         scope === s ? 'scale-x-100' : 'scale-x-0'
@@ -652,34 +518,59 @@ export function EventsClient({
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Event type">
-                {(
-                  [
-                    ['all', 'All events'],
-                    ['internal', 'Internal'],
-                    ['external', 'External'],
-                  ] as const
-                ).map(([k, l]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="tab"
-                    aria-selected={kind === k}
-                    onClick={() => setKind(k)}
-                    className={`cursor-pointer rounded-full px-5 py-2.5 text-[13px] font-bold transition-colors ${
-                      kind === k
-                        ? 'bg-ink text-white'
-                        : 'text-ink/55 hover:bg-paper hover:text-ink'
-                    }`}
-                  >
-                    {l}
-                  </button>
-                ))}
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative min-w-[230px]">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-ink/40" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search events, speakers, topics..."
+                    aria-label="Search events"
+                    className="w-full rounded-full border border-ink/15 bg-paper py-2 pr-8 pl-9 text-xs font-medium text-ink placeholder:text-ink/40 focus:border-brand focus:bg-white focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
+                      className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-ink/40 hover:text-ink"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Event type">
+                  {(
+                    [
+                      ['all', 'All events'],
+                      ['internal', 'Internal'],
+                      ['external', 'External'],
+                    ] as const
+                  ).map(([k, l]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="tab"
+                      aria-selected={kind === k}
+                      onClick={() => setKind(k)}
+                      className={`cursor-pointer rounded-full px-4 py-2 text-[12.5px] font-bold transition-colors ${
+                        kind === k
+                          ? 'bg-ink text-white'
+                          : 'text-ink/55 hover:bg-paper hover:text-ink'
+                      }`}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
             {scope === 'upcoming' ? (
-              <div key={`u-${kind}`}>
+              <div key={`u-${kind}-${normalizedQuery}`}>
                 {featured && <Featured e={featured} onRegister={setRegisterEvent} />}
                 {rest.length > 0 && (
                   <div>
@@ -702,50 +593,101 @@ export function EventsClient({
                     <div className="border-t border-ink/10" />
                   </div>
                 )}
+
                 {up.length === 0 && (
-                  <p className="py-24 text-center text-lg text-ink/50">
-                    No upcoming events of this type right now.
-                  </p>
+                  <div className="mx-auto max-w-2xl rounded-3xl border border-ink/10 bg-paper p-8 text-center sm:p-12">
+                    {initialUpcoming.length > 0 ? (
+                      <>
+                        <p className="text-lg font-medium text-ink">
+                          No upcoming events match your current filter or search.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setKind('all');
+                            setSearchQuery('');
+                          }}
+                          className="mt-5 cursor-pointer rounded-full bg-ink px-6 py-2.5 text-xs font-bold text-white hover:bg-deep"
+                        >
+                          Clear filters
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="eyebrow mb-3 text-brand">Stay Updated</p>
+                        <h2 className="text-2xl font-light tracking-tight text-ink sm:text-3xl">
+                          No upcoming events scheduled right now.
+                        </h2>
+                        <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-ink/65">
+                          Subscribe to get an email notification as soon as our next ISO 26262,
+                          SOTIF, or ISO/SAE 21434 workshop or conference session is announced.
+                        </p>
+                        <div className="mx-auto mt-7 max-w-lg rounded-2xl border border-line bg-white p-5 shadow-xs">
+                          <EventSubscribeForm compact />
+                        </div>
+                        {initialPast.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setScope('past')}
+                            className="mt-6 cursor-pointer text-xs font-bold uppercase tracking-wider text-deep underline underline-offset-4 hover:text-ink"
+                          >
+                            Browse {initialPast.length} past event(s) &rarr;
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             ) : (
               <div
-                key={`p-${kind}`}
+                key={`p-${kind}-${normalizedQuery}`}
                 className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3"
               >
                 {past.map((e, i) => (
                   <Reveal key={e.id} delay={(i % 3) * 100}>
-                    <article className="group">
-                      <div className="relative aspect-[4/3] overflow-hidden bg-deep">
-                        <img
-                          src={e.image}
-                          alt={e.title}
-                          loading="lazy"
-                          className="h-full w-full object-cover grayscale transition-all duration-[1400ms] group-hover:scale-105 group-hover:grayscale-0"
-                        />
-                        <div className="absolute left-4 top-4">
-                          <KindBadge kind={e.kind} dark />
+                    <article id={e.id} className="group scroll-mt-28">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPast(e)}
+                        className="block w-full cursor-pointer text-left"
+                      >
+                        <div className="relative aspect-[4/3] overflow-hidden bg-deep">
+                          <img
+                            src={e.image}
+                            alt={e.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover grayscale transition-all duration-[1400ms] group-hover:scale-105 group-hover:grayscale-0"
+                          />
+                          <div className="absolute left-4 top-4">
+                            <KindBadge kind={e.kind} dark />
+                          </div>
+                          <span className="absolute bottom-0 left-0 h-[3px] w-0 bg-signal transition-all duration-700 group-hover:w-full" />
                         </div>
-                        <span className="absolute bottom-0 left-0 h-[3px] w-0 bg-signal transition-all duration-700 group-hover:w-full" />
-                      </div>
-                      <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.16em] text-brand">
-                        {e.role}
-                        {e.year ? ` · ${e.year}` : ''}
-                      </p>
-                      <h3 className="mt-2 text-2xl font-light leading-snug tracking-tight">
-                        {e.title}
-                      </h3>
-                      {e.about && (
-                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink/60">
-                          {e.about}
+                        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.16em] text-brand">
+                          {e.role}
+                          {e.year ? ` · ${e.year}` : ''}
                         </p>
-                      )}
+                        <h3 className="mt-2 text-2xl font-light leading-snug tracking-tight transition-colors group-hover:text-deep">
+                          {e.title}
+                        </h3>
+                        {e.about && (
+                          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink/60">
+                            {e.about}
+                          </p>
+                        )}
+                        <span className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-deep">
+                          View session details <Arrow className="h-2.5 w-3.5" />
+                        </span>
+                      </button>
                     </article>
                   </Reveal>
                 ))}
                 {past.length === 0 && (
                   <p className="col-span-full py-24 text-center text-lg text-ink/50">
-                    No past events of this type.
+                    {initialPast.length === 0
+                      ? 'No past events archived yet.'
+                      : 'No past events match this filter or search.'}
                   </p>
                 )}
               </div>
@@ -761,13 +703,23 @@ export function EventsClient({
               </h2>
             </Reveal>
             <Reveal delay={120}>
-              <Link
-                href="/contact"
-                className="group inline-flex items-center gap-4 rounded-full bg-signal px-8 py-5 text-[15px] font-bold transition-transform hover:-translate-y-1"
-              >
-                Get in touch
-                <Arrow className="transition-transform group-hover:translate-x-2" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-4">
+                <Link
+                  href="/contact"
+                  className="group inline-flex items-center gap-4 rounded-full bg-signal px-8 py-5 text-[15px] font-bold transition-transform hover:-translate-y-1"
+                >
+                  Get in touch
+                  <Arrow className="transition-transform group-hover:translate-x-2" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setNotifyModalOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-ink/20 bg-white px-7 py-5 text-[15px] font-bold text-ink transition-colors hover:border-ink"
+                >
+                  <Bell className="h-4 w-4 text-deep" />
+                  <span>Get event alerts</span>
+                </button>
+              </div>
             </Reveal>
           </div>
         </section>
@@ -777,6 +729,10 @@ export function EventsClient({
       {registerEvent && (
         <RegistrationModal event={registerEvent} onClose={() => setRegisterEvent(null)} />
       )}
+      {selectedPast && (
+        <PastEventModal event={selectedPast} onClose={() => setSelectedPast(null)} />
+      )}
+      {notifyModalOpen && <EventNotifyModal onClose={() => setNotifyModalOpen(false)} />}
     </div>
   );
 }

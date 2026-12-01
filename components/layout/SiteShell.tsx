@@ -6,6 +6,7 @@ import { X, CornerDownRight } from 'lucide-react';
 import { NavigationProvider, useNavigation } from './NavigationContext';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
+import UpcomingEventToast from '@/components/events/UpcomingEventToast';
 
 const RoutePreviewToast: React.FC = () => {
   const { activePath, routeNotice, dismissNotice } = useNavigation();
@@ -64,8 +65,16 @@ const SiteShellInner: React.FC<{ children: React.ReactNode }> = ({ children }) =
     pathname.startsWith('/blog/') ||
     pathname.startsWith('/admin');
 
+  const showEventToast =
+    !pathname.startsWith('/admin') && !pathname.startsWith('/events');
+
   if (isCustomShell) {
-    return <>{children}</>;
+    return (
+      <>
+        {children}
+        {showEventToast && <UpcomingEventToast />}
+      </>
+    );
   }
 
   return (
@@ -91,6 +100,9 @@ const SiteShellInner: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
       {/* Route Preview Toast */}
       <RoutePreviewToast />
+
+      {/* Live Upcoming Event Notification */}
+      {showEventToast && <UpcomingEventToast />}
     </div>
   );
 };
