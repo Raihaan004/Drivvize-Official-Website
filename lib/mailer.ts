@@ -627,3 +627,223 @@ export async function sendContactReplyEmail({
     return { success: false, senderEmail: OFFICIAL_CONTACT_EMAIL, error: errorMsg };
   }
 }
+
+export async function sendEventRegistrationEmails({
+  eventTitle,
+  dateLabel,
+  timeLabel,
+  location,
+  format,
+  name,
+  email,
+  phone,
+  company,
+  notes,
+}: {
+  eventTitle: string;
+  dateLabel: string;
+  timeLabel?: string | null;
+  location: string;
+  format?: string | null;
+  name: string;
+  email: string;
+  phone?: string;
+  company?: string;
+  notes?: string;
+}): Promise<void> {
+  const transporter = getTransporter();
+  const smtpUser = process.env.SMTP_USER?.trim();
+  if (!transporter || !smtpUser) return;
+
+  const receiverEmail = process.env.CONTACT_RECEIVER_EMAIL?.trim() || smtpUser;
+  const logoAttachments = getInlineLogoAttachment();
+  const eventsPageUrl = `${OFFICIAL_WEBSITE}/events`;
+
+  const adminBodyHtml = `
+    <p style="margin:0 0 16px;color:#334155;">A visitor registered for <strong>${escapeHtml(eventTitle)}</strong> on Drivvize.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:16px 20px;font-size:14px;">
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;width:130px;">Event</td><td style="padding:6px 0;color:#0A1018;font-weight:700;">${escapeHtml(eventTitle)}</td></tr>
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Name</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(name)}</td></tr>
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Email</td><td style="padding:6px 0;"><a href="mailto:${escapeHtml(email)}" style="color:#1D3F6E;font-weight:600;">${escapeHtml(email)}</a></td></tr>
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Phone</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(phone || 'Not provided')}</td></tr>
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Company</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(company || 'Not provided')}</td></tr>
+    </table>
+    ${
+      notes
+        ? `<div style="margin-top:16px;padding:14px 16px;background:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid #FFCC00;border-radius:8px;font-size:13.5px;color:#1E293B;"><strong>Notes:</strong> ${escapeHtml(notes)}</div>`
+        : ''
+    }
+  `;
+
+  const attendeeBodyHtml = `
+    <p style="margin:0 0 14px;">Hello <strong>${escapeHtml(name)}</strong>,</p>
+    <p style="margin:0 0 18px;color:#334155;">Thank you for registering for <strong>${escapeHtml(eventTitle)}</strong>. Our team has recorded your seat and will share joining details ahead of the session.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:16px 20px;font-size:14px;">
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;width:110px;">Date</td><td style="padding:6px 0;color:#0A1018;font-weight:600;">${escapeHtml(dateLabel)}</td></tr>
+      ${timeLabel ? `<tr><td style="padding:6px 0;color:#475569;font-weight:600;">Time</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(timeLabel)}</td></tr>` : ''}
+      ${format ? `<tr><td style="padding:6px 0;color:#475569;font-weight:600;">Format</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(format)}</td></tr>` : ''}
+      <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Location</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(location)}</td></tr>
+    </table>
+    <p style="margin:22px 0 0;"><a href="${eventsPageUrl}" style="display:inline-block;background:#FFCC00;color:#0A1018;font-weight:700;font-size:13px;padding:11px 22px;border-radius:999px;text-decoration:none;">View All Events &rarr;</a></p>
+  `;
+
+  await Promise.allSettled([
+    transporter.sendMail({
+      from: `"Drivvize Events" <${smtpUser}>`,
+      to: receiverEmail,
+      replyTo: email,
+      subject: `New Event Registration: ${eventTitle} — ${name}`,
+      html: buildBrandedEmailHtml({
+        eyebrow: 'Event Registration Alert',
+        heading: eventTitle,
+        bodyHtml: adminBodyHtml,
+        includeLogo: logoAttachments.length > 0,
+      }),
+      attachments: logoAttachments,
+    }),
+    transporter.sendMail({
+      from: `"Drivvize Events" <${smtpUser}>`,
+      to: email,
+      replyTo: OFFICIAL_CONTACT_EMAIL,
+      subject: `Confirmed: ${eventTitle} — Drivvize`,
+      html: buildBrandedEmailHtml({
+        eyebrow: 'Registration Confirmed',
+        heading: eventTitle,
+        bodyHtml: attendeeBodyHtml,
+        includeLogo: logoAttachments.length > 0,
+      }),
+      attachments: logoAttachments,
+    }),
+  ]);
+}
+
+export async function sendEventSubscriptionEmails({
+  email,
+  name,
+  topic,
+}: {
+  email: string;
+  name?: string | null;
+  topic: string;
+}): Promise<void> {
+  const transporter = getTransporter();
+  const smtpUser = process.env.SMTP_USER?.trim();
+  if (!transporter || !smtpUser) return;
+
+  const receiverEmail = process.env.CONTACT_RECEIVER_EMAIL?.trim() || smtpUser;
+  const logoAttachments = getInlineLogoAttachment();
+  const greeting = name ? `Hello ${escapeHtml(name)},` : 'Hello,';
+
+  await Promise.allSettled([
+    transporter.sendMail({
+      from: `"Drivvize Events" <${smtpUser}>`,
+      to: email,
+      replyTo: OFFICIAL_CONTACT_EMAIL,
+      subject: 'Subscribed to Drivvize Event Notifications',
+      html: buildBrandedEmailHtml({
+        eyebrow: 'Event Alerts Active',
+        heading: 'You are on the Drivvize Event Notification List',
+        bodyHtml: `
+          <p style="margin:0 0 14px;">${greeting}</p>
+          <p style="margin:0 0 14px;color:#334155;">You will receive email notifications whenever Drivvize announces new workshops, trainings, webinars, or conference sessions matching <strong>${escapeHtml(topic)}</strong>.</p>
+          <p style="margin:20px 0 0;"><a href="${OFFICIAL_WEBSITE}/events" style="display:inline-block;background:#FFCC00;color:#0A1018;font-weight:700;font-size:13px;padding:11px 22px;border-radius:999px;text-decoration:none;">Explore Events &rarr;</a></p>
+        `,
+        includeLogo: logoAttachments.length > 0,
+      }),
+      attachments: logoAttachments,
+    }),
+    transporter.sendMail({
+      from: `"Drivvize Events" <${smtpUser}>`,
+      to: receiverEmail,
+      subject: `New Event Alert Subscriber: ${email}`,
+      html: buildBrandedEmailHtml({
+        eyebrow: 'Event Notifications',
+        heading: 'New Event Alert Subscriber',
+        bodyHtml: `
+          <p style="margin:0 0 12px;color:#334155;">A visitor subscribed to Drivvize event notifications.</p>
+          <p style="margin:0;color:#0A1018;"><strong>Email:</strong> ${escapeHtml(email)}<br />${name ? `<strong>Name:</strong> ${escapeHtml(name)}<br />` : ''}<strong>Preference:</strong> ${escapeHtml(topic)}</p>
+        `,
+        includeLogo: logoAttachments.length > 0,
+      }),
+      attachments: logoAttachments,
+    }),
+  ]);
+}
+
+export async function sendEventAnnouncementBlastEmail({
+  recipients,
+  event,
+}: {
+  recipients: { email: string; name?: string | null }[];
+  event: {
+    slug: string;
+    title: string;
+    kind: string;
+    format: string;
+    dateLabel: string;
+    timeLabel?: string | null;
+    location: string;
+    about: string;
+    registrationUrl?: string | null;
+  };
+}): Promise<{ sentCount: number; failedCount: number; skippedReason?: string }> {
+  if (recipients.length === 0) {
+    return { sentCount: 0, failedCount: 0, skippedReason: 'No subscribers found.' };
+  }
+
+  const transporter = getTransporter();
+  const smtpUser = process.env.SMTP_USER?.trim();
+  if (!transporter || !smtpUser) {
+    return {
+      sentCount: 0,
+      failedCount: recipients.length,
+      skippedReason: 'SMTP credentials (SMTP_USER / SMTP_PASS) are not configured.',
+    };
+  }
+
+  const logoAttachments = getInlineLogoAttachment();
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') || OFFICIAL_WEBSITE;
+  const eventUrl = event.registrationUrl || `${baseUrl}/events#${event.slug}`;
+  const kindLabel = event.kind === 'external' ? 'Conference / External Event' : 'Drivvize Training / Event';
+
+  let sentCount = 0;
+  let failedCount = 0;
+
+  for (const recipient of recipients) {
+    const greeting = recipient.name ? `Hello ${escapeHtml(recipient.name)},` : 'Hello,';
+    const bodyHtml = `
+      <p style="margin:0 0 14px;">${greeting}</p>
+      <p style="margin:0 0 18px;color:#334155;">Drivvize has announced an upcoming <strong>${escapeHtml(kindLabel)}</strong>:</p>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#1E293B;">${escapeHtml(event.about)}</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:16px 20px;font-size:14px;">
+        <tr><td style="padding:6px 0;color:#475569;font-weight:600;width:110px;">Date</td><td style="padding:6px 0;color:#0A1018;font-weight:600;">${escapeHtml(event.dateLabel)}</td></tr>
+        ${event.timeLabel ? `<tr><td style="padding:6px 0;color:#475569;font-weight:600;">Time</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(event.timeLabel)}</td></tr>` : ''}
+        <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Format</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(event.format)}</td></tr>
+        <tr><td style="padding:6px 0;color:#475569;font-weight:600;">Where</td><td style="padding:6px 0;color:#0A1018;">${escapeHtml(event.location)}</td></tr>
+      </table>
+      <p style="margin:22px 0 0;"><a href="${escapeHtml(eventUrl)}" style="display:inline-block;background:#FFCC00;color:#0A1018;font-weight:700;font-size:13px;padding:12px 24px;border-radius:999px;text-decoration:none;">Register / View Details &rarr;</a></p>
+    `;
+
+    try {
+      await transporter.sendMail({
+        from: `"Drivvize Events" <${smtpUser}>`,
+        to: recipient.email,
+        replyTo: OFFICIAL_CONTACT_EMAIL,
+        subject: `Upcoming Event: ${event.title} — Drivvize`,
+        html: buildBrandedEmailHtml({
+          eyebrow: 'Upcoming Event Notification',
+          heading: event.title,
+          bodyHtml,
+          includeLogo: logoAttachments.length > 0,
+        }),
+        attachments: logoAttachments,
+      });
+      sentCount += 1;
+    } catch (err) {
+      console.warn(`Failed sending event blast email to ${recipient.email}:`, err);
+      failedCount += 1;
+    }
+  }
+
+  return { sentCount, failedCount };
+}

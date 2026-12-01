@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  Bell,
   Calendar,
   Clock,
   ExternalLink,
@@ -10,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Send,
   Trash2,
   Users,
   X,
@@ -30,26 +32,47 @@ interface RegistrationRow {
   createdAt: string;
 }
 
+interface SubscriberRow {
+  id: number;
+  name: string | null;
+  email: string;
+  topic: string;
+  createdAt: string;
+}
+
 export default function AdminEventsPage() {
   const [eventsList, setEventsList] = useState<DbEventSerialized[]>([]);
+  const [subscribersList, setSubscribersList] = useState<SubscriberRow[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'upcoming' | 'past'>('ALL');
   const [kindFilter, setKindFilter] = useState<'ALL' | 'internal' | 'external'>('ALL');
   const [isLoading, setIsLoading] = useState(true);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [notifyingId, setNotifyingId] = useState<number | null>(null);
+  const [notifyFeedback, setNotifyFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const [regsModalEvent, setRegsModalEvent] = useState<DbEventSerialized | null>(null);
   const [registrations, setRegistrations] = useState<RegistrationRow[]>([]);
   const [loadingRegs, setLoadingRegs] = useState(false);
+  const [subscribersModalOpen, setSubscribersModalOpen] = useState(false);
 
   const loadEvents = async () => {
     try {
       setIsLoading(true);
-      const res = await fetch('/api/admin/events');
-      const data = await res.json();
-      if (data.success) {
-        setEventsList(data.events || []);
+      const [evRes, subRes] = await Promise.all([
+        fetch('/api/admin/events'),
+        fetch('/api/admin/events/subscribers'),
+      ]);
+      const [evData, subData] = await Promise.all([evRes.json(), subRes.json()]);
+      if (evData.success) {
+        setEventsList(evData.events || []);
+      }
+      if (subData.success) {
+        setSubscribersList(subData.subscribers || []);
       }
     } catch (err) {
       console.error('Failed to load events:', err);
@@ -60,11 +83,14 @@ export default function AdminEventsPage() {
 
   useEffect(() => {
     let mounted = true;
-    fetch('/api/admin/events')
-      .then((res) => res.json())
-      .then((data) => {
-        if (mounted && data.success) {
-          setEventsList(data.events || []);
+    Promise.all([fetch('/api/admin/events'), fetch('/api/admin/events/subscribers')])
+      .then(async ([evRes, subRes]) => {
+        const [evData, subData] = await Promise.all([evRes.json(), subRes.json()]);
+        if (mounted && evData.success) {
+          setEventsList(evData.events || []);
+        }
+        if (mounted && subData.success) {
+          setSubscribersList(subData.subscribers || []);
         }
       })
       .catch((err) => {
@@ -155,6 +181,58 @@ export default function AdminEventsPage() {
     }
   };
 
+  const handleDeleteSubscriber = async (subId: number) => {
+    if (!confirm('Remove this email from event alert notifications?')) return;
+    const res = await fetch(`/api/admin/events/subscribers?id=${subId}`, {
+      method: 'DELETE',
+    });
+    if (res.ok) {
+      setSubscribersList((prev) => prev.filter((s) => s.id !== subId));
+    }
+  };
+
+  const handleNotifySubscribers = async (ev: DbEventSerialized) => {
+    if (
+      !confirm(
+        `Send email notification for "${ev.title}" to matching subscribers (${subscribersList.length} total subscriber(s))?`,
+      )
+    ) {
+      return;
+    }
+    setNotifyingId(ev.id);
+    setNotifyFeedback(null);
+    try {
+      const res = await fetch('/api/admin/events/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventId: ev.id }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.success) {
+        setNotifyFeedback({
+          type: 'error',
+          text: data.error || 'Failed to send event notification emails.',
+        });
+      } else {
+        setNotifyFeedback({
+          type: 'success',
+          text: data.message || `Notification sent for "${ev.title}".`,
+        });
+      }
+    } catch {
+      setNotifyFeedback({
+        type: 'error',
+        text: 'Network error while dispatching notifications.',
+      });
+    } finally {
+      setNotifyingId(null);
+    }
+  };
+
   const stats = useMemo(() => {
     const upcoming = eventsList.filter((e) => e.status === 'upcoming').length;
     const past = eventsList.filter((e) => e.status === 'past').length;
@@ -182,6 +260,14 @@ export default function AdminEventsPage() {
         description="Post upcoming workshops, webinars, and past conference appearances synced to /events."
         actions={
           <>
+            <button
+              type="button"
+              onClick={() => setSubscribersModalOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-ink/80 hover:bg-slate-50"
+            >
+              <Bell className="h-3.5 w-3.5 text-brand" />
+              <span>Alert Subscribers ({subscribersList.length})</span>
+            </button>
             <Link
               href="/events"
               target="_blank"
@@ -208,6 +294,25 @@ export default function AdminEventsPage() {
           </>
         }
       />
+
+      {notifyFeedback && (
+        <div
+          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-semibold ${
+            notifyFeedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-700'
+          }`}
+        >
+          <span>{notifyFeedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotifyFeedback(null)}
+            className="ml-4 cursor-pointer font-bold"
+          >
+            &times;
+          </button>
+        </div>
+      )}
 
       {/* Event Metrics Row */}
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -475,6 +580,18 @@ export default function AdminEventsPage() {
                     </td>
 
                     <td className="space-x-1.5 whitespace-nowrap px-6 py-4 text-right">
+                      {ev.isPublished && ev.status === 'upcoming' && (
+                        <button
+                          type="button"
+                          disabled={notifyingId === ev.id}
+                          onClick={() => handleNotifySubscribers(ev)}
+                          title="Email event alert subscribers"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                        >
+                          <Send className="h-3 w-3" />
+                          <span>{notifyingId === ev.id ? 'Sending...' : 'Notify'}</span>
+                        </button>
+                      )}
                       {ev.isPublished && (
                         <Link
                           href={`/events#${ev.slug}`}
@@ -552,6 +669,66 @@ export default function AdminEventsPage() {
                       <button
                         type="button"
                         onClick={() => handleDeleteRegistration(reg.id)}
+                        className="cursor-pointer rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Subscribers Modal */}
+      {subscribersModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4 backdrop-blur-xs">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-ink px-6 py-5 text-white">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-signal">
+                  Event Notifications
+                </p>
+                <h2 className="mt-0.5 text-base font-bold">
+                  Alert Subscribers ({subscribersList.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSubscribersModalOpen(false)}
+                className="cursor-pointer rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="max-h-[65vh] overflow-y-auto p-6">
+              {subscribersList.length === 0 ? (
+                <p className="py-8 text-center text-xs text-ink/50">
+                  No visitors have subscribed to event notifications yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {subscribersList.map((sub) => (
+                    <div key={sub.id} className="flex items-center justify-between gap-4 py-3.5">
+                      <div>
+                        <p className="text-sm font-bold text-ink">
+                          {sub.name ? `${sub.name} (${sub.email})` : sub.email}
+                        </p>
+                        <p className="text-xs text-ink/60">
+                          Preference: <span className="font-semibold text-deep">{sub.topic}</span> ·
+                          Joined{' '}
+                          {new Date(sub.createdAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSubscriber(sub.id)}
                         className="cursor-pointer rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-100"
                       >
                         Remove

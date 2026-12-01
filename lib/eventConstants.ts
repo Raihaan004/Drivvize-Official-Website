@@ -112,19 +112,23 @@ export function toPublicUpcomingEvent(row: DbEventSerialized): DrivvizeEvent & {
   };
 }
 
-export function toPublicPastEvent(row: DbEventSerialized): PastEvent & {
-  about?: string;
-  location?: string;
-} {
+export function toPublicPastEvent(row: DbEventSerialized): PastEvent {
   return {
     id: row.slug,
     title: row.title,
     kind: row.kind,
+    format: row.format,
     year: row.year ?? (row.startDate ? new Date(row.startDate).getFullYear() : 0),
     role: row.role || (row.kind === 'internal' ? 'Hosted by Drivvize' : 'Speaker'),
     image: row.image || IMG.stage,
     about: row.about,
     location: row.location,
+    start: row.startDate ?? undefined,
+    end: row.endDate ?? undefined,
+    time: row.timeLabel ?? undefined,
+    hosts: row.hosts.length > 0 ? row.hosts : ['Drivvize Engineering'],
+    agenda: row.agenda.length > 0 ? row.agenda : undefined,
+    tags: row.tags,
   };
 }
 

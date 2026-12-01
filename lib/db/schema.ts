@@ -185,3 +185,14 @@ export const careerApplications = pgTable('career_applications', {
 
 export type CareerApplication = typeof careerApplications.$inferSelect;
 export type NewCareerApplication = typeof careerApplications.$inferInsert;
+
+export const eventSubscribers = pgTable('event_subscribers', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 160 }),
+  email: varchar('email', { length: 255 }).notNull().unique(),
+  topic: varchar('topic', { length: 100 }).default('All events').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export type EventSubscriber = typeof eventSubscribers.$inferSelect;
+export type NewEventSubscriber = typeof eventSubscribers.$inferInsert;
