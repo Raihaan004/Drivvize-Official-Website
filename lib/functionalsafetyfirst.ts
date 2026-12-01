@@ -166,7 +166,8 @@ export async function getCachedFsfArticles(limit = 4): Promise<KnowledgeArticle[
     const articles = await fetchLatestFsfArticles(limit);
     return articles.length > 0 ? articles : getFallbackFsfArticles();
   } catch (error) {
-    console.error('Failed to load cached Functional Safety First articles:', error);
+    const reason = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    console.warn(`Failed to load cached Functional Safety First articles: ${reason}`);
     return getFallbackFsfArticles();
   }
 }

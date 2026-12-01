@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { db } from '@/lib/db';
+import { db, logQueryFallback } from '@/lib/db';
 import { blogComments, blogEngagements, blogs, blogWriters } from '@/lib/db/schema';
 import { resolveBlogExcerpt, slugifyBlogTitle, type DbBlogRow } from './blogConstants';
 import type { PublicBlogComment } from '@/components/blog/BlogComments';
@@ -62,7 +62,7 @@ export async function getPublishedBlogRows(limit?: number): Promise<DbBlogRow[]>
       createdAt: row.createdAt.toISOString(),
     }));
   } catch (error) {
-    console.error('Failed to load published blogs:', error);
+    logQueryFallback('Failed to load published blogs', error);
     return [];
   }
 }
@@ -81,7 +81,7 @@ export async function getBlogEngagement(slug: string): Promise<BlogEngagementSta
       ratingCount: row?.ratingCount ?? 0,
     };
   } catch (error) {
-    console.error('Failed to load blog engagement:', error);
+    logQueryFallback('Failed to load blog engagement', error);
     return { likes: 0, ratingSum: 0, ratingCount: 0 };
   }
 }
@@ -105,7 +105,7 @@ export async function getApprovedBlogComments(slug: string): Promise<PublicBlogC
       createdAt: r.createdAt.toISOString(),
     }));
   } catch (error) {
-    console.error('Failed to load approved blog comments:', error);
+    logQueryFallback('Failed to load approved blog comments', error);
     return [];
   }
 }
@@ -169,7 +169,7 @@ export async function getBlogAuthorProfile(
 
     return null;
   } catch (error) {
-    console.error('Failed to load blog author profile:', error);
+    logQueryFallback('Failed to load blog author profile', error);
     return null;
   }
 }

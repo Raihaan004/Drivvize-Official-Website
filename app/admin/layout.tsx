@@ -166,17 +166,6 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  if (isVerifying) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#070B12] text-white">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-signal border-t-transparent" />
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/50">
-          Verifying Admin Access...
-        </p>
-      </div>
-    );
-  }
-
   const pageMeta = resolvePageMeta(pathname);
 
   const renderNavLinks = (collapsed: boolean, onNavigate?: () => void) => (
@@ -229,8 +218,23 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F3F5F8] text-ink antialiased">
-      {/* Desktop Collapsible Navigation Rail */}
+    <>
+      {isVerifying && (
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-[#070B12] text-white">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-signal border-t-transparent" />
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/50">
+            Verifying Admin Access...
+          </p>
+        </div>
+      )}
+
+      <div
+        aria-hidden={isVerifying || undefined}
+        className={`flex min-h-screen bg-[#F3F5F8] text-ink antialiased ${
+          isVerifying ? 'pointer-events-none h-screen select-none overflow-hidden opacity-0' : ''
+        }`}
+      >
+        {/* Desktop Collapsible Navigation Rail */}
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/10 bg-[#0A1018] text-white transition-[width] duration-200 lg:flex ${
           sidebarCollapsed ? 'w-[76px] px-2.5 py-4' : 'w-64 px-4 py-4'
@@ -441,7 +445,8 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

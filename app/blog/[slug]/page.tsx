@@ -5,7 +5,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { eq, sql } from 'drizzle-orm';
-import { db } from '@/lib/db';
+import { db, logQueryFallback } from '@/lib/db';
 import { blogs, blogViews } from '@/lib/db/schema';
 import { IMG } from '@/components/premium-home/data';
 import { mergeBlogCards, parseBlogTags } from '@/lib/blogConstants';
@@ -103,7 +103,7 @@ async function BlogPostContent({ params }: Props) {
       };
     }
   } catch (error) {
-    console.error('Failed to query blog by slug:', error);
+    logQueryFallback('Failed to query blog by slug', error);
   }
 
   if (!article) {
