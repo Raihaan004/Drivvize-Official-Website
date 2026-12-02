@@ -123,6 +123,9 @@ async function httpsWithResolvedIp(
       },
     );
 
+    req.setTimeout(9000, () => {
+      req.destroy(new Error(`HTTPS request timed out for ${parsed.hostname}`));
+    });
     req.on('error', reject);
     if (bodyBuffer) req.write(bodyBuffer);
     req.end();
@@ -134,8 +137,11 @@ if (process.env.NODE_ENV === 'development') {
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> => {
+    const requestInit: RequestInit = init?.signal
+      ? init
+      : { ...init, signal: AbortSignal.timeout(9000) };
     try {
-      return await globalThis.fetch(input, init);
+      return await globalThis.fetch(input, requestInit);
     } catch (error) {
       if (isDnsResolutionError(error)) {
         return httpsWithResolvedIp(input, init);
