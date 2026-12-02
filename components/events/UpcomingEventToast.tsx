@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Calendar, ChevronLeft, ChevronRight, MapPin, X } from 'lucide-react';
+import { Calendar, MapPin, X } from 'lucide-react';
 import { dayRange, month, type DrivvizeEvent } from './events-data';
 
 type ToastEvent = DrivvizeEvent & {
@@ -39,6 +39,35 @@ function saveDismissedSlug(slug: string) {
   }
 }
 
+function pickClosestUpcomingEvent(upcoming: ToastEvent[]): ToastEvent | null {
+  if (upcoming.length === 0) return null;
+
+  const now = Date.now();
+  const dated = upcoming
+    .map((ev) => {
+      const startMs = ev.start ? new Date(ev.start).getTime() : Number.NaN;
+      const endMs = ev.end ? new Date(ev.end).getTime() : startMs;
+      return { ev, startMs, endMs };
+    })
+    .filter((item) => !Number.isNaN(item.startMs));
+
+  if (dated.length > 0) {
+    // Prefer events currently live or starting soonest from now
+    const futureOrLive = dated
+      .filter((item) => item.endMs >= now)
+      .sort((a, b) => a.startMs - b.startMs);
+
+    if (futureOrLive.length > 0) {
+      return futureOrLive[0].ev;
+    }
+
+    dated.sort((a, b) => Math.abs(a.startMs - now) - Math.abs(b.startMs - now));
+    return dated[0].ev;
+  }
+
+  return upcoming.find((ev) => ev.isFeatured) ?? upcoming[0];
+}
+
 function getRelativeBadge(startIso?: string): string {
   if (!startIso) return 'Coming soon';
   const diffMs = new Date(startIso).getTime() - Date.now();
@@ -52,8 +81,7 @@ function getRelativeBadge(startIso?: string): string {
 
 export default function UpcomingEventToast() {
   const [visible, setVisible] = useState(false);
-  const [eventsList, setEventsList] = useState<ToastEvent[]>([]);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [nextEvent, setNextEvent] = useState<ToastEvent | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -65,28 +93,20 @@ export default function UpcomingEventToast() {
         if (!active || !data?.success || !Array.isArray(data.upcoming)) {
           return;
         }
-        const dismissed = new Set(readDismissedSlugs());
-        const eligible = data.upcoming.filter((ev) => !dismissed.has(ev.id));
-        if (eligible.length === 0) {
-          setEventsList([]);
+
+        const closest = pickClosestUpcomingEvent(data.upcoming);
+        if (!closest) {
+          setNextEvent(null);
           return;
         }
 
-        // Prioritize featured with date, then featured, then soonest dated
-        const sorted = [...eligible].sort((a, b) => {
-          if (Boolean(a.isFeatured) !== Boolean(b.isFeatured)) {
-            return a.isFeatured ? -1 : 1;
-          }
-          if (a.start && b.start) {
-            return new Date(a.start).getTime() - new Date(b.start).getTime();
-          }
-          if (a.start) return -1;
-          if (b.start) return 1;
-          return 0;
-        });
+        const dismissed = new Set(readDismissedSlugs());
+        if (dismissed.has(closest.id)) {
+          setNextEvent(null);
+          return;
+        }
 
-        setEventsList(sorted);
-        setActiveIndex(0);
+        setNextEvent(closest);
         showTimer = window.setTimeout(() => {
           if (active) setVisible(true);
         }, 900);
@@ -101,23 +121,14 @@ export default function UpcomingEventToast() {
     };
   }, []);
 
-  if (eventsList.length === 0) {
+  if (!nextEvent) {
     return null;
   }
 
-  const safeIndex = activeIndex % eventsList.length;
-  const currentEvent = eventsList[safeIndex];
-
   const handleDismiss = () => {
-    saveDismissedSlug(currentEvent.id);
-    const remaining = eventsList.filter((ev) => ev.id !== currentEvent.id);
-    if (remaining.length === 0) {
-      setVisible(false);
-      window.setTimeout(() => setEventsList([]), 350);
-    } else {
-      setEventsList(remaining);
-      setActiveIndex(0);
-    }
+    saveDismissedSlug(nextEvent.id);
+    setVisible(false);
+    window.setTimeout(() => setNextEvent(null), 350);
   };
 
   return (
@@ -142,99 +153,71 @@ export default function UpcomingEventToast() {
               Upcoming Event
             </span>
             <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/85">
-              {currentEvent.format}
+              {nextEvent.format}
             </span>
             <span className="rounded-full bg-brand/25 px-2 py-0.5 text-[10px] font-bold text-sky">
-              {getRelativeBadge(currentEvent.start)}
+              {getRelativeBadge(nextEvent.start)}
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
-            {eventsList.length > 1 && (
-              <div className="mr-1 flex items-center gap-0.5 rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-bold text-white/75">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveIndex((prev) => (prev - 1 + eventsList.length) % eventsList.length)
-                  }
-                  aria-label="Previous upcoming event"
-                  className="cursor-pointer rounded-full p-0.5 hover:text-white"
-                >
-                  <ChevronLeft className="h-3 w-3" />
-                </button>
-                <span className="tabular-nums px-0.5">
-                  {safeIndex + 1}/{eventsList.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveIndex((prev) => (prev + 1) % eventsList.length)}
-                  aria-label="Next upcoming event"
-                  className="cursor-pointer rounded-full p-0.5 hover:text-white"
-                >
-                  <ChevronRight className="h-3 w-3" />
-                </button>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleDismiss}
-              aria-label="Dismiss event notification"
-              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Dismiss event notification"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
 
         <div className="mt-3">
           <h4 className="text-[15px] font-semibold leading-snug tracking-tight text-white transition-colors hover:text-signal">
-            <Link href={`/events#${currentEvent.id}`}>{currentEvent.title}</Link>
+            <Link href={`/events#${nextEvent.id}`}>{nextEvent.title}</Link>
           </h4>
 
           <div className="mt-2.5 flex items-center gap-2 text-[12.5px] text-white/75">
             <Calendar className="h-4 w-4 shrink-0 text-signal" />
             <span className="font-semibold text-white">
-              {currentEvent.start
-                ? `${month(currentEvent.start)} ${dayRange(currentEvent)}`
+              {nextEvent.start
+                ? `${month(nextEvent.start)} ${dayRange(nextEvent)}`
                 : 'Date to be announced'}
             </span>
-            {currentEvent.time && (
+            {nextEvent.time && (
               <>
                 <span className="text-white/30">•</span>
-                <span className="truncate text-white/60">{currentEvent.time.split(',')[0]}</span>
+                <span className="truncate text-white/60">{nextEvent.time.split(',')[0]}</span>
               </>
             )}
           </div>
 
           <div className="mt-1 flex items-center gap-2 text-[12px] text-white/55">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-white/40" />
-            <span className="truncate">{currentEvent.location}</span>
+            <span className="truncate">{nextEvent.location}</span>
           </div>
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
           <div className="flex items-center gap-2">
-            {currentEvent.registrationUrl ? (
+            {nextEvent.registrationUrl ? (
               <a
-                href={currentEvent.registrationUrl}
+                href={nextEvent.registrationUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group inline-flex items-center justify-center gap-1.5 rounded-full bg-signal px-4 py-2 text-xs font-bold text-ink shadow-sm transition-all hover:scale-[1.02] hover:bg-signal/90"
               >
-                <span>{currentEvent.start ? 'Register' : 'Notify me'}</span>
+                <span>{nextEvent.start ? 'Register' : 'Notify me'}</span>
               </a>
             ) : (
               <Link
-                href={`/events?register=${encodeURIComponent(currentEvent.id)}#${currentEvent.id}`}
+                href={`/events?register=${encodeURIComponent(nextEvent.id)}#${nextEvent.id}`}
                 className="group inline-flex items-center justify-center gap-1.5 rounded-full bg-signal px-4 py-2 text-xs font-bold text-ink shadow-sm transition-all hover:scale-[1.02] hover:bg-signal/90"
               >
-                <span>{currentEvent.start ? 'Register' : 'Notify me'}</span>
+                <span>{nextEvent.start ? 'Register' : 'Notify me'}</span>
               </Link>
             )}
 
             <Link
-              href={`/events#${currentEvent.id}`}
+              href={`/events#${nextEvent.id}`}
               className="rounded-full border border-white/20 px-3.5 py-2 text-xs font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
             >
               Details
